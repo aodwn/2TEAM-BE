@@ -1,0 +1,1118 @@
+# Hometax API 명세서
+
+> 본 문서는 React 프론트엔드 프로토타입을 기반으로 백엔드 Java 애플리케이션 개발을 위해 작성된 REST API 명세서입니다.
+> Base URL: `/api/v1`
+
+---
+
+## 목차
+
+1. [공통 규칙](#1-공통-규칙)
+2. [인증 (Auth)](#2-인증-auth)
+3. [사용자 프로필 (Profile)](#3-사용자-프로필-profile)
+4. [대시보드 (Dashboard)](#4-대시보드-dashboard)
+5. [조회/발급 (Inquiry)](#5-조회발급-inquiry)
+6. [신고/납부 (Payment)](#6-신고납부-payment)
+7. [장려금/연말정산 (Adjustment)](#7-장려금연말정산-adjustment)
+8. [사업장/전자세금계산서 (Business)](#8-사업장전자세금계산서-business)
+9. [공지사항 (Notice)](#9-공지사항-notice)
+
+---
+
+## 1. 공통 규칙
+
+### 응답 포맷
+
+모든 응답은 다음 래퍼 구조를 사용합니다.
+
+```json
+{
+  "success": true,
+  "data": { ... },
+  "message": null
+}
+```
+
+오류 응답:
+
+```json
+{
+  "success": false,
+  "data": null,
+  "message": "오류 메시지"
+}
+```
+
+### HTTP 상태 코드
+
+| 코드 | 의미 |
+|------|------|
+| 200 | 성공 |
+| 201 | 생성 성공 |
+| 400 | 잘못된 요청 (유효성 실패) |
+| 401 | 인증 필요 |
+| 403 | 권한 없음 |
+| 404 | 리소스 없음 |
+| 500 | 서버 내부 오류 |
+
+### 공통 타입
+
+```
+금액: Long (원 단위, 정수)
+날짜: String "YYYY-MM-DD"
+날짜+시간: String ISO 8601 "YYYY-MM-DDTHH:mm:ss"
+```
+
+---
+
+## 2. 인증 (Auth)
+
+세션 기반 인증. 로그인 후 서버에서 세션을 발급하고, 이후 요청은 세션 쿠키로 인증합니다.
+
+---
+
+### `POST /api/v1/auth/login`
+
+로그인
+
+**Request Body**
+
+```json
+{
+  "userId": "string",
+  "password": "string"
+}
+```
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": {
+    "userId": "kimgooksae",
+    "name": "김국세",
+    "sessionExpiresAt": "2026-03-29T15:30:00"
+  },
+  "message": null
+}
+```
+
+---
+
+### `POST /api/v1/auth/logout`
+
+로그아웃. 서버 세션 무효화.
+
+**Response**
+
+```json
+{ "success": true, "data": null, "message": null }
+```
+
+---
+
+### `POST /api/v1/auth/session/extend`
+
+세션 연장 (헤더의 세션타이머 "연장" 버튼)
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": {
+    "sessionExpiresAt": "2026-03-29T16:00:00"
+  },
+  "message": null
+}
+```
+
+---
+
+### `GET /api/v1/auth/me`
+
+현재 로그인 사용자 기본 정보 조회 (헤더/사이드바 표시용)
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": {
+    "userId": "kimgooksae",
+    "name": "김국세",
+    "sessionExpiresAt": "2026-03-29T15:30:00"
+  },
+  "message": null
+}
+```
+
+---
+
+## 3. 사용자 프로필 (Profile)
+
+경로: `/profile` 뷰
+
+---
+
+### `GET /api/v1/profile`
+
+내 프로필 정보 조회
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": {
+    "name": "김국세",
+    "residentId": "******-*******",
+    "email": "kimgooksae@example.com",
+    "phone": "010-1234-5678",
+    "address": "서울특별시 강남구 테헤란로 123",
+    "addressDetail": "456호",
+    "notifyEmail": true,
+    "notifySms": false
+  },
+  "message": null
+}
+```
+
+---
+
+### `PUT /api/v1/profile`
+
+기본 정보 수정 (이름, 이메일, 연락처, 주소)
+
+**Request Body**
+
+```json
+{
+  "name": "string",
+  "email": "string",
+  "phone": "string",
+  "address": "string",
+  "addressDetail": "string"
+}
+```
+
+**Response**
+
+```json
+{ "success": true, "data": null, "message": null }
+```
+
+---
+
+### `POST /api/v1/profile/password`
+
+비밀번호 변경
+
+**Request Body**
+
+```json
+{
+  "currentPassword": "string",
+  "newPassword": "string",
+  "confirmPassword": "string"
+}
+```
+
+**Validation**
+- `newPassword`: 8자 이상, 영문·숫자·특수문자 포함
+- `newPassword == confirmPassword` 일치 확인
+
+**Response**
+
+```json
+{ "success": true, "data": null, "message": null }
+```
+
+---
+
+### `PUT /api/v1/profile/notifications`
+
+알림 설정 변경
+
+**Request Body**
+
+```json
+{
+  "notifyEmail": true,
+  "notifySms": false
+}
+```
+
+**Response**
+
+```json
+{ "success": true, "data": null, "message": null }
+```
+
+---
+
+### `GET /api/v1/address/search`
+
+주소 검색 (주소 검색 버튼용 — 카카오 주소 API 연동 또는 자체 구현)
+
+**Query Params**
+
+| 파라미터 | 타입 | 설명 |
+|---------|------|------|
+| `q` | String | 검색어 |
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "roadAddress": "서울특별시 강남구 테헤란로 123",
+      "jibunAddress": "서울특별시 강남구 역삼동 123-4",
+      "zipCode": "06234"
+    }
+  ],
+  "message": null
+}
+```
+
+---
+
+## 4. 대시보드 (Dashboard)
+
+경로: `/` 뷰
+
+---
+
+### `GET /api/v1/dashboard/summary`
+
+요약 카드 3개 데이터 (신고 기한 임박 건수, 납부 예정 세액, 미확인 전자고지 건수)
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": {
+    "upcomingDeadlineCount": 2,
+    "amountDue": 1250000,
+    "unconfirmedNoticeCount": 0
+  },
+  "message": null
+}
+```
+
+---
+
+### `GET /api/v1/dashboard/notices`
+
+대시보드 공지사항 목록 (최신 3~5건)
+
+**Query Params**
+
+| 파라미터 | 타입 | 기본값 | 설명 |
+|---------|------|--------|------|
+| `limit` | int | 5 | 조회 건수 |
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": 1,
+      "badge": "new",
+      "badgeLabel": "신규",
+      "title": "2026년 1기 부가가치세 신고 안내",
+      "date": "2026-03-27"
+    }
+  ],
+  "message": null
+}
+```
+
+> `badge` 값: `"new"` | `"import"` | `"default"`
+
+---
+
+## 5. 조회/발급 (Inquiry)
+
+경로: `/inquiry` 뷰
+
+---
+
+### `GET /api/v1/inquiry/summary`
+
+요약 카드 3개 (현금영수증 건수, 전자세금계산서 미처리, 세금 증명 발급 건수)
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": {
+    "cashReceiptMonthlyCount": 12,
+    "taxInvoiceUnprocessedCount": 5,
+    "taxCertificateIssuedCount": 3
+  },
+  "message": null
+}
+```
+
+---
+
+### `GET /api/v1/inquiry/history`
+
+조회/발급 이력 목록
+
+**Query Params**
+
+| 파라미터 | 타입 | 기본값 | 설명 |
+|---------|------|--------|------|
+| `page` | int | 0 | 페이지 번호 (0-based) |
+| `size` | int | 10 | 페이지 크기 |
+| `type` | String | null | 필터: `"발급"` \| `"조회"` \| `"처리"` |
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": {
+    "content": [
+      {
+        "id": 1,
+        "date": "2026-03-27",
+        "badge": "new",
+        "badgeLabel": "발급",
+        "title": "사업자등록증명",
+        "status": "발급완료"
+      }
+    ],
+    "totalElements": 23,
+    "totalPages": 3,
+    "currentPage": 0
+  },
+  "message": null
+}
+```
+
+> `badge` 값: `"new"` | `"import"` | `"default"`
+> `status` 값: `"발급완료"` | `"조회완료"` | `"승인완료"` | `"처리중"`
+
+---
+
+### `POST /api/v1/inquiry/certificate`
+
+세금 증명서 발급 신청
+
+**Request Body**
+
+```json
+{
+  "type": "string",
+  "purpose": "string",
+  "submitTo": "string"
+}
+```
+
+> `type` 예시: `"사업자등록증명"`, `"납세증명"`, `"소득금액증명"`
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": {
+    "issuanceId": "ISS-2026-00123",
+    "issuedAt": "2026-03-29T10:30:00"
+  },
+  "message": null
+}
+```
+
+---
+
+## 6. 신고/납부 (Payment)
+
+경로: `/payment` 뷰
+
+---
+
+### `GET /api/v1/payment/summary`
+
+요약 카드 3개 (신고 기한 임박 건수, 납부 예정 세액, 이번 달 납부 완료 건수)
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": {
+    "upcomingDeadlineCount": 2,
+    "amountDue": 1250000,
+    "completedThisMonth": 3
+  },
+  "message": null
+}
+```
+
+---
+
+### `GET /api/v1/payment/schedule`
+
+납부/신고 예정 목록
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": 1,
+      "badge": "import",
+      "badgeLabel": "기한임박",
+      "name": "부가가치세",
+      "period": "2026년 1기",
+      "deadline": "2026-04-01",
+      "amount": 870000
+    },
+    {
+      "id": 2,
+      "badge": "default",
+      "badgeLabel": "예정",
+      "name": "종합소득세",
+      "period": "2025년 귀속",
+      "deadline": "2026-05-31",
+      "amount": 380000
+    },
+    {
+      "id": 3,
+      "badge": "new",
+      "badgeLabel": "환급예정",
+      "name": "원천세",
+      "period": "2026년 2월",
+      "deadline": "2026-03-10",
+      "amount": null
+    }
+  ],
+  "message": null
+}
+```
+
+> `badge` 값: `"import"` (기한임박) | `"default"` (예정) | `"new"` (환급예정)
+> `amount`: 환급예정인 경우 `null`
+
+---
+
+### `GET /api/v1/payment/history`
+
+납부/신고 이력 목록
+
+**Query Params**
+
+| 파라미터 | 타입 | 기본값 | 설명 |
+|---------|------|--------|------|
+| `page` | int | 0 | 페이지 번호 |
+| `size` | int | 10 | 페이지 크기 |
+| `type` | String | null | `"납부"` \| `"신고"` |
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": {
+    "content": [
+      {
+        "id": 1,
+        "date": "2026-03-25",
+        "badge": "new",
+        "badgeLabel": "납부",
+        "name": "부가가치세",
+        "amount": 620000,
+        "status": "납부완료"
+      },
+      {
+        "id": 2,
+        "date": "2026-03-10",
+        "badge": "default",
+        "badgeLabel": "신고",
+        "name": "원천세",
+        "amount": null,
+        "status": "신고완료"
+      }
+    ],
+    "totalElements": 18,
+    "totalPages": 2,
+    "currentPage": 0
+  },
+  "message": null
+}
+```
+
+> `amount`: 신고만 한 경우 `null`
+
+---
+
+### `POST /api/v1/payment/pay`
+
+즉시 납부 처리
+
+**Request Body**
+
+```json
+{
+  "scheduleId": 1,
+  "paymentMethod": "string"
+}
+```
+
+> `paymentMethod` 예시: `"계좌이체"`, `"신용카드"`, `"간편결제"`
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": {
+    "paymentId": "PAY-2026-00456",
+    "paidAt": "2026-03-29T11:00:00",
+    "amount": 870000
+  },
+  "message": null
+}
+```
+
+---
+
+## 7. 장려금/연말정산 (Adjustment)
+
+경로: `/incentives` 뷰
+
+---
+
+### `GET /api/v1/adjustment/summary`
+
+요약 카드 3개 (연말정산 진행 단계, 환급 예상세액, 장려금 신청 심사 중 건수)
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": {
+    "currentStep": 3,
+    "totalSteps": 4,
+    "estimatedRefund": 185000,
+    "incentivePendingCount": 1
+  },
+  "message": null
+}
+```
+
+---
+
+### `GET /api/v1/adjustment/steps`
+
+연말정산 단계 진행현황
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "step": 1,
+      "label": "간소화 자료 수집",
+      "subLabel": "완료",
+      "status": "completed"
+    },
+    {
+      "step": 2,
+      "label": "공제내역 확인",
+      "subLabel": "완료",
+      "status": "completed"
+    },
+    {
+      "step": 3,
+      "label": "예상세액 계산",
+      "subLabel": "진행 중",
+      "status": "active"
+    },
+    {
+      "step": 4,
+      "label": "신고서 제출",
+      "subLabel": "대기",
+      "status": "pending"
+    }
+  ],
+  "message": null
+}
+```
+
+> `status` 값: `"completed"` | `"active"` | `"pending"`
+
+---
+
+### `GET /api/v1/adjustment/deductions`
+
+주요 공제 항목 목록
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "category": "기본공제",
+      "name": "본인 공제",
+      "amount": 1500000,
+      "limit": null
+    },
+    {
+      "category": "특별소득공제",
+      "name": "국민연금 보험료",
+      "amount": 2160000,
+      "limit": null
+    },
+    {
+      "category": "특별세액공제",
+      "name": "의료비",
+      "amount": 850000,
+      "limit": 7000000
+    },
+    {
+      "category": "특별세액공제",
+      "name": "교육비",
+      "amount": 1200000,
+      "limit": null
+    },
+    {
+      "category": "기타공제",
+      "name": "신용카드 등 사용금액",
+      "amount": 430000,
+      "limit": 3000000
+    }
+  ],
+  "message": null
+}
+```
+
+> `limit`: 한도 없음인 경우 `null`
+
+---
+
+### `GET /api/v1/adjustment/incentives`
+
+장려금 신청 내역
+
+**Query Params**
+
+| 파라미터 | 타입 | 기본값 | 설명 |
+|---------|------|--------|------|
+| `page` | int | 0 | 페이지 번호 |
+| `size` | int | 10 | 페이지 크기 |
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": {
+    "content": [
+      {
+        "id": 1,
+        "year": "2025",
+        "badge": "import",
+        "badgeLabel": "근로",
+        "appliedAt": "2025-09-01",
+        "amount": null,
+        "status": "심사중"
+      },
+      {
+        "id": 2,
+        "year": "2024",
+        "badge": "new",
+        "badgeLabel": "자녀",
+        "appliedAt": "2024-09-02",
+        "amount": 410000,
+        "status": "지급완료"
+      }
+    ],
+    "totalElements": 3,
+    "totalPages": 1,
+    "currentPage": 0
+  },
+  "message": null
+}
+```
+
+> `badge` 값: `"import"` (근로) | `"new"` (자녀)
+> `amount`: 심사중인 경우 `null`
+
+---
+
+### `POST /api/v1/adjustment/calculate`
+
+예상세액 계산 요청
+
+**Request Body**
+
+```json
+{
+  "taxYear": 2025
+}
+```
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": {
+    "taxYear": 2025,
+    "totalIncome": 42000000,
+    "totalDeduction": 12340000,
+    "taxBase": 29660000,
+    "calculatedTax": 2966000,
+    "alreadyPaidTax": 3151000,
+    "estimatedRefund": 185000
+  },
+  "message": null
+}
+```
+
+---
+
+### `POST /api/v1/adjustment/submit`
+
+연말정산 신고서 제출
+
+**Request Body**
+
+```json
+{
+  "taxYear": 2025,
+  "confirmedDeductions": true
+}
+```
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": {
+    "submissionId": "ADJ-2026-00789",
+    "submittedAt": "2026-03-29T14:00:00"
+  },
+  "message": null
+}
+```
+
+---
+
+### `POST /api/v1/adjustment/incentives/apply`
+
+장려금 신청
+
+**Request Body**
+
+```json
+{
+  "type": "근로",
+  "taxYear": 2025,
+  "bankCode": "string",
+  "accountNumber": "string"
+}
+```
+
+> `type` 값: `"근로"` | `"자녀"`
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": {
+    "applicationId": "INC-2026-00321",
+    "appliedAt": "2026-03-29T14:30:00",
+    "status": "심사중"
+  },
+  "message": null
+}
+```
+
+---
+
+## 8. 사업장/전자세금계산서 (Business)
+
+경로: `/business` 뷰
+
+---
+
+### `GET /api/v1/business/summary`
+
+요약 카드 3개 (이번 달 발급 건수, 미전송 건수, 이번 달 매출 합계)
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": {
+    "issuedThisMonth": 15,
+    "untransmittedCount": 0,
+    "salesThisMonth": 17750000
+  },
+  "message": null
+}
+```
+
+---
+
+### `GET /api/v1/business/invoice-type-stats`
+
+세금계산서 유형별 통계
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": [
+    { "type": "일반과세", "count": 12 },
+    { "type": "영세율", "count": 2 },
+    { "type": "수정발급", "count": 1 },
+    { "type": "미전송", "count": 0 }
+  ],
+  "message": null
+}
+```
+
+---
+
+### `GET /api/v1/business/invoices/issued`
+
+발급 세금계산서 목록
+
+**Query Params**
+
+| 파라미터 | 타입 | 기본값 | 설명 |
+|---------|------|--------|------|
+| `page` | int | 0 | 페이지 번호 |
+| `size` | int | 10 | 페이지 크기 |
+| `type` | String | null | `"일반"` \| `"영세율"` \| `"수정"` |
+| `from` | String | null | 조회 시작일 `YYYY-MM-DD` |
+| `to` | String | null | 조회 종료일 `YYYY-MM-DD` |
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": {
+    "content": [
+      {
+        "id": 1,
+        "issuedAt": "2026-03-20",
+        "badge": "default",
+        "badgeLabel": "일반",
+        "receiverName": "(주)테크솔루션",
+        "supplyAmount": 5000000,
+        "taxAmount": 500000,
+        "status": "전송완료"
+      }
+    ],
+    "totalElements": 15,
+    "totalPages": 2,
+    "currentPage": 0
+  },
+  "message": null
+}
+```
+
+> `badge` 값: `"default"` (일반) | `"new"` (영세율) | `"import"` (수정)
+
+---
+
+### `GET /api/v1/business/invoices/received`
+
+수신 세금계산서 목록
+
+**Query Params**
+
+| 파라미터 | 타입 | 기본값 | 설명 |
+|---------|------|--------|------|
+| `page` | int | 0 | 페이지 번호 |
+| `size` | int | 10 | 페이지 크기 |
+| `confirmed` | Boolean | null | `true`: 확인완료만 / `false`: 미확인만 |
+| `from` | String | null | 조회 시작일 `YYYY-MM-DD` |
+| `to` | String | null | 조회 종료일 `YYYY-MM-DD` |
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": {
+    "content": [
+      {
+        "id": 1,
+        "receivedAt": "2026-03-22",
+        "badge": "default",
+        "badgeLabel": "일반",
+        "supplierName": "대한물산(주)",
+        "supplyAmount": 3200000,
+        "taxAmount": 320000,
+        "confirmed": true
+      },
+      {
+        "id": 2,
+        "receivedAt": "2026-03-24",
+        "badge": "default",
+        "badgeLabel": "일반",
+        "supplierName": "(주)그린에너지",
+        "supplyAmount": 1500000,
+        "taxAmount": 150000,
+        "confirmed": false
+      }
+    ],
+    "totalElements": 3,
+    "totalPages": 1,
+    "currentPage": 0
+  },
+  "message": null
+}
+```
+
+---
+
+### `POST /api/v1/business/invoices`
+
+세금계산서 발급
+
+**Request Body**
+
+```json
+{
+  "type": "일반",
+  "receiverBusinessNo": "string",
+  "receiverName": "string",
+  "supplyAmount": 5000000,
+  "taxAmount": 500000,
+  "itemName": "string",
+  "issuedAt": "2026-03-29"
+}
+```
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": {
+    "invoiceId": "INV-2026-001234",
+    "issuedAt": "2026-03-29T09:00:00",
+    "status": "전송완료"
+  },
+  "message": null
+}
+```
+
+---
+
+### `PUT /api/v1/business/invoices/received/{id}/confirm`
+
+수신 세금계산서 확인 처리
+
+**Path Params**
+
+| 파라미터 | 타입 | 설명 |
+|---------|------|------|
+| `id` | Long | 수신 세금계산서 ID |
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": 2,
+    "confirmed": true,
+    "confirmedAt": "2026-03-29T10:00:00"
+  },
+  "message": null
+}
+```
+
+---
+
+## 9. 공지사항 (Notice)
+
+---
+
+### `GET /api/v1/notices`
+
+공지사항 목록 (전체)
+
+**Query Params**
+
+| 파라미터 | 타입 | 기본값 | 설명 |
+|---------|------|--------|------|
+| `page` | int | 0 | 페이지 번호 |
+| `size` | int | 10 | 페이지 크기 |
+| `badge` | String | null | `"new"` \| `"import"` \| `"default"` |
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": {
+    "content": [
+      {
+        "id": 1,
+        "badge": "new",
+        "badgeLabel": "신규",
+        "title": "2026년 1기 부가가치세 신고 안내",
+        "date": "2026-03-27"
+      }
+    ],
+    "totalElements": 42,
+    "totalPages": 5,
+    "currentPage": 0
+  },
+  "message": null
+}
+```
+
+---
+
+### `GET /api/v1/notices/{id}`
+
+공지사항 상세 조회
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": 1,
+    "badge": "new",
+    "badgeLabel": "신규",
+    "title": "2026년 1기 부가가치세 신고 안내",
+    "content": "string (HTML or plain text)",
+    "date": "2026-03-27"
+  },
+  "message": null
+}
+```
