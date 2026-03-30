@@ -1,0 +1,121 @@
+package com.hometax.hometax_be.controller;
+
+import com.hometax.hometax_be.dto.ApiResponse;
+import com.hometax.hometax_be.dto.PagedResponse;
+import com.hometax.hometax_be.dto.adjustment.*;
+import com.hometax.hometax_be.service.AdjustmentService;
+import jakarta.servlet.http.HttpSession;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/v1/adjustment")
+@RequiredArgsConstructor
+public class AdjustmentController {
+
+    private final AdjustmentService adjustmentService;
+
+    @GetMapping("/summary")
+    public ResponseEntity<ApiResponse<AdjustmentSummaryResponse>> getSummary(HttpSession session) {
+        String userLoginId = (String) session.getAttribute("userId");
+        if (userLoginId == null) {
+            return ResponseEntity.status(401).body(ApiResponse.error("세션이 만료되었습니다."));
+        }
+
+        AdjustmentSummaryResponse response = adjustmentService.getSummaryByLoginId(userLoginId);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @GetMapping("/steps")
+    public ResponseEntity<ApiResponse<List<AdjustmentStepItem>>> getSteps(HttpSession session) {
+        String userLoginId = (String) session.getAttribute("userId");
+        if (userLoginId == null) {
+            return ResponseEntity.status(401).body(ApiResponse.error("세션이 만료되었습니다."));
+        }
+
+        List<AdjustmentStepItem> response = adjustmentService.getStepsByLoginId(userLoginId);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PostMapping("/calculate")
+    public ResponseEntity<ApiResponse<CalculateResponse>> calculate(
+            @Valid @RequestBody CalculateRequest request,
+            HttpSession session) {
+        String userLoginId = (String) session.getAttribute("userId");
+        if (userLoginId == null) {
+            return ResponseEntity.status(401).body(ApiResponse.error("세션이 만료되었습니다."));
+        }
+
+        try {
+            CalculateResponse response = adjustmentService.calculateByLoginId(userLoginId, request);
+            return ResponseEntity.ok(ApiResponse.success(response));
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(404).body(ApiResponse.error(e.getMessage()));
+        }
+    }
+
+    @GetMapping("/deductions")
+    public ResponseEntity<ApiResponse<List<DeductionItem>>> getDeductions(HttpSession session) {
+        String userLoginId = (String) session.getAttribute("userId");
+        if (userLoginId == null) {
+            return ResponseEntity.status(401).body(ApiResponse.error("세션이 만료되었습니다."));
+        }
+
+        List<DeductionItem> response = adjustmentService.getDeductionsByLoginId(userLoginId);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @GetMapping("/incentives")
+    public ResponseEntity<ApiResponse<PagedResponse<IncentiveHistoryItem>>> getIncentives(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            HttpSession session) {
+        String userLoginId = (String) session.getAttribute("userId");
+        if (userLoginId == null) {
+            return ResponseEntity.status(401).body(ApiResponse.error("세션이 만료되었습니다."));
+        }
+
+        PagedResponse<IncentiveHistoryItem> response = adjustmentService.getIncentivesByLoginId(userLoginId, page, size);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PostMapping("/incentives/apply")
+    public ResponseEntity<ApiResponse<ApplyIncentiveResponse>> applyIncentive(
+            @Valid @RequestBody ApplyIncentiveRequest request,
+            HttpSession session) {
+        String userLoginId = (String) session.getAttribute("userId");
+        if (userLoginId == null) {
+            return ResponseEntity.status(401).body(ApiResponse.error("세션이 만료되었습니다."));
+        }
+
+        try {
+            ApplyIncentiveResponse response = adjustmentService.applyIncentiveByLoginId(userLoginId, request);
+            return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(400).body(ApiResponse.error(e.getMessage()));
+        }
+    }
+
+    @PostMapping("/submit")
+    public ResponseEntity<ApiResponse<SubmitAdjustmentResponse>> submit(
+            @Valid @RequestBody SubmitAdjustmentRequest request,
+            HttpSession session) {
+        String userLoginId = (String) session.getAttribute("userId");
+        if (userLoginId == null) {
+            return ResponseEntity.status(401).body(ApiResponse.error("세션이 만료되었습니다."));
+        }
+
+        try {
+            SubmitAdjustmentResponse response = adjustmentService.submitByLoginId(userLoginId, request);
+            return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
+        } catch (RuntimeException e) {
+            HttpStatus status = e.getMessage().contains("데이터가 없습니다") ? HttpStatus.NOT_FOUND : HttpStatus.BAD_REQUEST;
+            return ResponseEntity.status(status).body(ApiResponse.error(e.getMessage()));
+        }
+    }
+}

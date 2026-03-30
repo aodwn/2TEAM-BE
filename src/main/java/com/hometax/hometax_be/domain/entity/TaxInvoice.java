@@ -1,0 +1,68 @@
+package com.hometax.hometax_be.domain.entity;
+
+import jakarta.persistence.*;
+import lombok.*;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "tax_invoices")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+@EntityListeners(AuditingEntityListener.class)
+public class TaxInvoice {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
+
+    @Column(name = "invoice_no", unique = true, nullable = false)
+    private String invoiceNo;
+
+    @Column(name = "direction", nullable = false)
+    private String direction; // "issued" | "received"
+
+    @Column(name = "invoice_type", nullable = false)
+    private String invoiceType; // "일반" | "영세율" | "수정"
+
+    @Column(name = "counterpart_business_no")
+    private String counterpartBusinessNo;
+
+    @Column(name = "counterpart_name", nullable = false)
+    private String counterpartName;
+
+    @Column(name = "supply_amount", nullable = false)
+    private Long supplyAmount;
+
+    @Column(name = "tax_amount", nullable = false)
+    private Long taxAmount;
+
+    @Column(name = "item_name")
+    private String itemName;
+
+    @Column(name = "transmitted", nullable = false)
+    private boolean transmitted;
+
+    @Column(name = "confirmed", nullable = false)
+    private boolean confirmed;
+
+    @Column(name = "confirmed_at")
+    private LocalDateTime confirmedAt;
+
+    @Column(name = "invoice_date", nullable = false)
+    private LocalDate invoiceDate;
+
+    @CreatedDate
+    @Column(name = "created_at", updatable = false, nullable = false)
+    private LocalDateTime createdAt;
+}
