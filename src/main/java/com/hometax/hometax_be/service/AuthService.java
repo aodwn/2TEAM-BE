@@ -16,8 +16,7 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
+import java.time.Instant;
 import java.util.Collections;
 
 @Service
@@ -102,8 +101,8 @@ public class AuthService {
     }
 
     private String calculateSessionExpiry(HttpSession session) {
-        return LocalDateTime.now()
+        return Instant.now()
                 .plusSeconds(session.getMaxInactiveInterval())
-                .format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+                .toString();
     }
 }
