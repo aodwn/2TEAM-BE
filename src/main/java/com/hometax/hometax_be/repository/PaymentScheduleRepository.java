@@ -6,8 +6,11 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.List;
 
 public interface PaymentScheduleRepository extends JpaRepository<PaymentSchedule, Long> {
+    List<PaymentSchedule> findByUser_IdAndIsPaidFalseOrderByDeadlineAsc(Long userId);
+
     @Query("SELECT COUNT(p) FROM PaymentSchedule p WHERE p.user.id = :userId AND p.isPaid = false AND p.deadline <= :deadline")
     int countUpcomingDeadlines(@Param("userId") Long userId, @Param("deadline") LocalDate deadline);
 
