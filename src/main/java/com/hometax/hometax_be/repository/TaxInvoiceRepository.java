@@ -30,4 +30,7 @@ public interface TaxInvoiceRepository extends JpaRepository<TaxInvoice, Long>, J
     List<InvoiceTypeCount> countByUserAndDirectionGroupByInvoiceType(
             @Param("user") User user,
             @Param("direction") String direction);
+
+    @Query("SELECT COUNT(t) FROM TaxInvoice t WHERE t.user.id = :userId AND t.direction = 'received' AND t.confirmed = false")
+    int countUnconfirmedReceived(@Param("userId") Long userId);
 }
