@@ -29,10 +29,10 @@ public class TaxInvoice {
     @Column(name = "invoice_no", unique = true, nullable = false)
     private String invoiceNo;
 
-    @Column(name = "direction", nullable = false)
+    @Column(name = "direction", nullable = false, columnDefinition = "invoice_direction")
     private String direction; // "issued" | "received"
 
-    @Column(name = "invoice_type", nullable = false)
+    @Column(name = "invoice_type", nullable = false, columnDefinition = "invoice_type")
     private String invoiceType; // "일반" | "영세율" | "수정"
 
     @Column(name = "counterpart_business_no")
