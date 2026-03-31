@@ -1,7 +1,10 @@
 package com.hometax.hometax_be.domain.entity;
 
+import com.hometax.hometax_be.domain.type.PgEnumType;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.Parameter;
+import org.hibernate.annotations.Type;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
@@ -29,10 +32,12 @@ public class TaxInvoice {
     @Column(name = "invoice_no", unique = true, nullable = false)
     private String invoiceNo;
 
-    @Column(name = "direction", nullable = false)
+    @Type(value = PgEnumType.class, parameters = @Parameter(name = "typeName", value = "invoice_direction"))
+    @Column(name = "direction", nullable = false, columnDefinition = "invoice_direction")
     private String direction; // "issued" | "received"
 
-    @Column(name = "invoice_type", nullable = false)
+    @Type(value = PgEnumType.class, parameters = @Parameter(name = "typeName", value = "invoice_type"))
+    @Column(name = "invoice_type", nullable = false, columnDefinition = "invoice_type")
     private String invoiceType; // "일반" | "영세율" | "수정"
 
     @Column(name = "counterpart_business_no")

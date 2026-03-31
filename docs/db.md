@@ -5,6 +5,41 @@
 
 ---
 
+## 로컬 DB 초기 설정 (팀원 필수)
+
+DB는 컨테이너화하지 않으므로, 팀원 각자 로컬 PostgreSQL을 설치하고 아래 순서대로 초기 설정합니다.
+
+### 1. 데이터베이스 생성
+
+```sql
+CREATE DATABASE hometax_db;
+```
+
+접속 정보 (application.properties 기본값):
+- **host:** `localhost:5432`
+- **username:** `hometax`
+- **password:** `hometax`
+
+### 2. 커스텀 ENUM 타입 생성
+
+Hibernate는 PostgreSQL 커스텀 ENUM을 자동 생성할 수 없으므로, **앱 실행 전 반드시 수동으로 실행**해야 합니다.
+
+```sql
+CREATE TYPE badge_variant    AS ENUM ('new', 'import', 'default');
+CREATE TYPE payment_type     AS ENUM ('납부', '신고');
+CREATE TYPE invoice_type     AS ENUM ('일반', '영세율', '수정');
+CREATE TYPE invoice_direction AS ENUM ('issued', 'received');
+CREATE TYPE step_status      AS ENUM ('completed', 'active', 'pending');
+CREATE TYPE incentive_type   AS ENUM ('근로', '자녀');
+```
+
+### 3. 테이블 생성
+
+앱을 처음 실행하면 Hibernate(`ddl-auto=update`)가 테이블을 자동으로 생성합니다.
+Spring Session 테이블도 자동으로 생성됩니다.
+
+---
+
 ## 목차
 
 1. [ERD 개요](#1-erd-개요)

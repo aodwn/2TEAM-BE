@@ -13,8 +13,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-# Local development (requires Docker for PostgreSQL)
-docker-compose up -d          # Start PostgreSQL container
+# Local development (requires local PostgreSQL — see docs/db.md for setup)
 ./gradlew bootRun             # Run the app
 
 # Build & test
@@ -22,11 +21,13 @@ docker-compose up -d          # Start PostgreSQL container
 ./gradlew test
 ./gradlew test --tests "com.hometax.ClassName.methodName"  # Single test
 
-# Docker (full stack)
-docker-compose up             # Starts both DB and app
+# Docker (app container only — connects to host's local PostgreSQL)
+docker-compose up             # Run app container
 ```
 
-> `application.properties` points to `hometax-db:5432` (Docker hostname). For local-only dev without Docker, override `spring.datasource.url` to `localhost:5432`.
+> DB is **not** containerized. Each developer runs their own local PostgreSQL.
+> `application.properties` points to `localhost:5432`. When running via `docker-compose`, the app container connects to the host via `host.docker.internal:5432`.
+> See `docs/db.md` for initial DB setup steps (create database, ENUM types).
 
 ## Architecture
 

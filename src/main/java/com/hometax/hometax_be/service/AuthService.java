@@ -16,8 +16,7 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
+import java.time.Instant;
 import java.util.Collections;
 
 @Service
@@ -29,7 +28,7 @@ public class AuthService {
 
     private static final String INVALID_CREDENTIALS_MSG = "아이디 또는 비밀번호가 올바르지 않습니다.";
 
-    @Transactional(readOnly = true)
+    @Transactional
     public AuthUserResponse login(LoginRequest request, HttpSession session) {
         // 1. 사용자 조회
         User user = userRepository.findByUserLoginId(request.getUserId())
@@ -102,8 +101,8 @@ public class AuthService {
     }
 
     private String calculateSessionExpiry(HttpSession session) {
-        return LocalDateTime.now()
+        return Instant.now()
                 .plusSeconds(session.getMaxInactiveInterval())
-                .format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+                .toString();
     }
 }
