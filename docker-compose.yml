@@ -1,6 +1,8 @@
+# docker-compose.yml (로컬 개발 전용), k8s db 연결은 deployment.yaml의 env 블록으로 주입 될 예정
 services:
   hometax-be:
     build: .
+    image: your-dockerhub-id/2team-be:latest    # ← Docker Hub 아이디/레포명으로 변경
     container_name: hometax-be
     ports:
       - "8080:8080"
@@ -9,7 +11,6 @@ services:
       - SPRING_DATASOURCE_USERNAME=hometax
       - SPRING_DATASOURCE_PASSWORD=hometax
       - SPRING_JPA_HIBERNATE_DDL_AUTO=update
-    # macOS Docker Desktop에서는 host.docker.internal이 기본 제공되지만, 명시적으로 추가할 수 있음
     extra_hosts:
-      - "host.docker.internal:host-gateway"
+      - "host.docker.internal:host-gateway"     # Mac/Linux 모두 대응
     restart: always
