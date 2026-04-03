@@ -1,0 +1,54 @@
+spring:
+  application:
+    name: hometax-be
+
+  # Datasource (Local PostgreSQL)
+  # datasource:
+  #   url: jdbc:postgresql://localhost:5432/hometax_db
+  #   username: hometax
+  #   password: hometax
+  #   driver-class-name: org.postgresql.Driver
+  
+  datasource:
+    url: jdbc:postgresql://localhost:5432/hometax_db
+    username: hometax
+    password: hometax
+    driver-class-name: org.postgresql.Driver
+
+  # JPA / Hibernate
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+  # Spring Session JDBC
+  session:
+    store-type: jdbc
+    jdbc:
+      initialize-schema: always
+
+  # Jackson (JSON Formatting)
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    default-property-inclusion: non_null
+
+# Actuator / Kubernetes Probes
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always
+
+# CORS Settings (Custom)
+cors:
+  allowed-origins: http://localhost:5173,https://hometax.example.com
