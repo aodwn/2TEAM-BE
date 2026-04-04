@@ -33,4 +33,14 @@ public interface TaxInvoiceRepository extends JpaRepository<TaxInvoice, Long>, J
 
     @Query("SELECT COUNT(t) FROM TaxInvoice t WHERE t.user.id = :userId AND t.direction = 'received' AND t.confirmed = false")
     int countUnconfirmedReceived(@Param("userId") Long userId);
+
+    @Query("SELECT COALESCE(SUM(t.taxAmount), 0) FROM TaxInvoice t " +
+           "WHERE t.user = :user AND t.direction = :direction " +
+           "AND t.invoiceDate BETWEEN :startDate AND :endDate")
+    Long sumTaxAmountByUserAndDirectionAndPeriod(
+        @Param("user") User user,
+        @Param("direction") String direction,
+        @Param("startDate") LocalDate startDate,
+        @Param("endDate") LocalDate endDate
+    );
 }

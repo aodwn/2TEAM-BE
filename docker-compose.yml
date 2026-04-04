@@ -1,57 +1,57 @@
 # ============================================
 # [기존 로컬 개발용 설정 - 주석 처리]
 # ============================================
-# services:
-#   hometax-be:
-#     build: .
-#     container_name: hometax-be
-#     ports:
-#       - "8080:8080"
-#     environment:
-#       - SPRING_DATASOURCE_URL=jdbc:postgresql://host.docker.internal:5432/hometax_db
-#       - SPRING_DATASOURCE_USERNAME=hometax
-#       - SPRING_DATASOURCE_PASSWORD=hometax
-#       - SPRING_JPA_HIBERNATE_DDL_AUTO=update
-#     extra_hosts:
-#       - "host.docker.internal:host-gateway"
-#     restart: always
-
-# ============================================
-# [EC2 배포용 설정]
-# ============================================
 services:
   hometax-be:
     build: .
     container_name: hometax-be
-    environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://${DB_HOST}:5432/hometax_db
-      SPRING_DATASOURCE_USERNAME: ${DB_USERNAME:-hometax}
-      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-hometax}
-      SPRING_JPA_HIBERNATE_DDL_AUTO: update
-      CORS_ALLOWED_ORIGINS: http://localhost,http://${EC2_PUBLIC_IP:-localhost}
-    networks:
-      - hometax-net
-    healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8080/actuator/health/liveness || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 40s
-    restart: always
-
-  hometax-fe:
-    build:
-      context: ../2TEAM-FE/hometax-frontend
-      dockerfile: Dockerfile
-    container_name: hometax-fe
     ports:
-      - "80:80"
-    depends_on:
-      - hometax-be
-    networks:
-      - hometax-net
+      - "8080:8080"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://host.docker.internal:5432/hometax_db
+      - SPRING_DATASOURCE_USERNAME=hometax
+      - SPRING_DATASOURCE_PASSWORD=hometax
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     restart: always
 
-networks:
-  hometax-net:
-    driver: bridge
+# ============================================
+# [EC2 배포용 설정]
+# ============================================
+# services:
+#   hometax-be:
+#     build: .
+#     container_name: hometax-be
+#     environment:
+#       SPRING_DATASOURCE_URL: jdbc:postgresql://${DB_HOST}:5432/hometax_db
+#       SPRING_DATASOURCE_USERNAME: ${DB_USERNAME:-hometax}
+#       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-hometax}
+#       SPRING_JPA_HIBERNATE_DDL_AUTO: update
+#       CORS_ALLOWED_ORIGINS: http://localhost,http://${EC2_PUBLIC_IP:-localhost}
+#     networks:
+#       - hometax-net
+#     healthcheck:
+#       test: ["CMD-SHELL", "curl -f http://localhost:8080/actuator/health/liveness || exit 1"]
+#       interval: 15s
+#       timeout: 5s
+#       retries: 5
+#       start_period: 40s
+#     restart: always
+
+#   hometax-fe:
+#     build:
+#       context: ../2TEAM-FE/hometax-frontend
+#       dockerfile: Dockerfile
+#     container_name: hometax-fe
+#     ports:
+#       - "80:80"
+#     depends_on:
+#       - hometax-be
+#     networks:
+#       - hometax-net
+#     restart: always
+
+# networks:
+#   hometax-net:
+#     driver: bridge

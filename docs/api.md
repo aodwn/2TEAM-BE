@@ -8,14 +8,17 @@
 ## 목차
 
 1. [공통 규칙](#1-공통-규칙)
-2. [인증 (Auth)](#2-인증-auth)
-3. [사용자 프로필 (Profile)](#3-사용자-프로필-profile)
-4. [대시보드 (Dashboard)](#4-대시보드-dashboard)
-5. [조회/발급 (Inquiry)](#5-조회발급-inquiry)
-6. [신고/납부 (Payment)](#6-신고납부-payment)
-7. [장려금/연말정산 (Adjustment)](#7-장려금연말정산-adjustment)
-8. [사업장/전자세금계산서 (Business)](#8-사업장전자세금계산서-business)
-9. [공지사항 (Notice)](#9-공지사항-notice)
+2. [인증 (Auth)](#2-인증-auth) — 4개 API (구현 완료)
+3. [사용자 프로필 (Profile)](#3-사용자-프로필-profile) — 4개 API (구현 완료)
+4. [주소 검색 (Address)](#4-주소-검색-address) — 1개 API (구현 완료)
+5. [대시보드 (Dashboard)](#5-대시보드-dashboard) — 2개 API (구현 완료)
+6. [조회/발급 (Inquiry)](#6-조회발급-inquiry) — 3개 API (구현 완료)
+7. [신고/납부 (Payment)](#7-신고납부-payment) — 4개 API (구현 완료)
+8. [장려금/연말정산 (Adjustment)](#8-장려금연말정산-adjustment) — 7개 API (구현 완료)
+9. [사업장/전자세금계산서 (Business)](#9-사업장전자세금계산서-business) — 6개 API (구현 완료)
+10. [공지사항 (Notice)](#10-공지사항-notice) — 2개 API (구현 완료)
+
+> 총 33개 엔드포인트 — 전체 구현 완료
 
 ---
 
@@ -69,9 +72,16 @@
 
 세션 기반 인증. 로그인 후 서버에서 세션을 발급하고, 이후 요청은 세션 쿠키로 인증합니다.
 
+| # | Method | Endpoint | 설명 | 상태 |
+|---|--------|----------|------|------|
+| 1 | POST | `/api/v1/auth/login` | 로그인 | 구현 완료 |
+| 2 | POST | `/api/v1/auth/logout` | 로그아웃 | 구현 완료 |
+| 3 | POST | `/api/v1/auth/session/extend` | 세션 연장 | 구현 완료 |
+| 4 | GET | `/api/v1/auth/me` | 현재 로그인 사용자 조회 | 구현 완료 |
+
 ---
 
-### `POST /api/v1/auth/login`
+### 2-1. `POST /api/v1/auth/login`
 
 로그인
 
@@ -100,7 +110,7 @@
 
 ---
 
-### `POST /api/v1/auth/logout`
+### 2-2. `POST /api/v1/auth/logout`
 
 로그아웃. 서버 세션 무효화.
 
@@ -112,7 +122,7 @@
 
 ---
 
-### `POST /api/v1/auth/session/extend`
+### 2-3. `POST /api/v1/auth/session/extend`
 
 세션 연장 (헤더의 세션타이머 "연장" 버튼)
 
@@ -130,7 +140,7 @@
 
 ---
 
-### `GET /api/v1/auth/me`
+### 2-4. `GET /api/v1/auth/me`
 
 현재 로그인 사용자 기본 정보 조회 (헤더/사이드바 표시용)
 
@@ -152,11 +162,16 @@
 
 ## 3. 사용자 프로필 (Profile)
 
-경로: `/profile` 뷰
+| # | Method | Endpoint | 설명 | 상태 |
+|---|--------|----------|------|------|
+| 1 | GET | `/api/v1/profile` | 프로필 조회 | 구현 완료 |
+| 2 | PUT | `/api/v1/profile` | 기본 정보 수정 | 구현 완료 |
+| 3 | POST | `/api/v1/profile/password` | 비밀번호 변경 | 구현 완료 |
+| 4 | PUT | `/api/v1/profile/notifications` | 알림 설정 변경 | 구현 완료 |
 
 ---
 
-### `GET /api/v1/profile`
+### 3-1. `GET /api/v1/profile`
 
 내 프로필 정보 조회
 
@@ -181,7 +196,7 @@
 
 ---
 
-### `PUT /api/v1/profile`
+### 3-2. `PUT /api/v1/profile`
 
 기본 정보 수정 (이름, 이메일, 연락처, 주소)
 
@@ -205,7 +220,7 @@
 
 ---
 
-### `POST /api/v1/profile/password`
+### 3-3. `POST /api/v1/profile/password`
 
 비밀번호 변경
 
@@ -231,7 +246,7 @@
 
 ---
 
-### `PUT /api/v1/profile/notifications`
+### 3-4. `PUT /api/v1/profile/notifications`
 
 알림 설정 변경
 
@@ -252,7 +267,15 @@
 
 ---
 
-### `GET /api/v1/address/search`
+## 4. 주소 검색 (Address)
+
+| # | Method | Endpoint | 설명 | 상태 |
+|---|--------|----------|------|------|
+| 1 | GET | `/api/v1/address/search` | 주소 검색 | 구현 완료 |
+
+---
+
+### 4-1. `GET /api/v1/address/search`
 
 주소 검색 (주소 검색 버튼용 — 카카오 주소 API 연동 또는 자체 구현)
 
@@ -280,13 +303,16 @@
 
 ---
 
-## 4. 대시보드 (Dashboard)
+## 5. 대시보드 (Dashboard)
 
-경로: `/` 뷰
+| # | Method | Endpoint | 설명 | 상태 |
+|---|--------|----------|------|------|
+| 1 | GET | `/api/v1/dashboard/summary` | 요약 카드 | 구현 완료 |
+| 2 | GET | `/api/v1/dashboard/notices` | 최근 공지사항 | 구현 완료 |
 
 ---
 
-### `GET /api/v1/dashboard/summary`
+### 5-1. `GET /api/v1/dashboard/summary`
 
 요약 카드 3개 데이터 (신고 기한 임박 건수, 납부 예정 세액, 미확인 전자고지 건수)
 
@@ -306,7 +332,7 @@
 
 ---
 
-### `GET /api/v1/dashboard/notices`
+### 5-2. `GET /api/v1/dashboard/notices`
 
 대시보드 공지사항 목록 (최신 3~5건)
 
@@ -338,13 +364,17 @@
 
 ---
 
-## 5. 조회/발급 (Inquiry)
+## 6. 조회/발급 (Inquiry)
 
-경로: `/inquiry` 뷰
+| # | Method | Endpoint | 설명 | 상태 |
+|---|--------|----------|------|------|
+| 1 | GET | `/api/v1/inquiry/summary` | 요약 카드 | 구현 완료 |
+| 2 | GET | `/api/v1/inquiry/history` | 이력 목록 | 구현 완료 |
+| 3 | POST | `/api/v1/inquiry/certificate` | 증명서 발급 | 구현 완료 |
 
 ---
 
-### `GET /api/v1/inquiry/summary`
+### 6-1. `GET /api/v1/inquiry/summary`
 
 요약 카드 3개 (현금영수증 건수, 전자세금계산서 미처리, 세금 증명 발급 건수)
 
@@ -364,7 +394,7 @@
 
 ---
 
-### `GET /api/v1/inquiry/history`
+### 6-2. `GET /api/v1/inquiry/history`
 
 조회/발급 이력 목록
 
@@ -405,7 +435,7 @@
 
 ---
 
-### `POST /api/v1/inquiry/certificate`
+### 6-3. `POST /api/v1/inquiry/certificate`
 
 세금 증명서 발급 신청
 
@@ -436,13 +466,18 @@
 
 ---
 
-## 6. 신고/납부 (Payment)
+## 7. 신고/납부 (Payment)
 
-경로: `/payment` 뷰
+| # | Method | Endpoint | 설명 | 상태 |
+|---|--------|----------|------|------|
+| 1 | GET | `/api/v1/payment/summary` | 요약 카드 | 구현 완료 |
+| 2 | GET | `/api/v1/payment/schedule` | 납부 예정 목록 | 구현 완료 |
+| 3 | GET | `/api/v1/payment/history` | 납부 이력 | 구현 완료 |
+| 4 | POST | `/api/v1/payment/pay` | 즉시 납부 | 구현 완료 |
 
 ---
 
-### `GET /api/v1/payment/summary`
+### 7-1. `GET /api/v1/payment/summary`
 
 요약 카드 3개 (신고 기한 임박 건수, 납부 예정 세액, 이번 달 납부 완료 건수)
 
@@ -462,7 +497,7 @@
 
 ---
 
-### `GET /api/v1/payment/schedule`
+### 7-2. `GET /api/v1/payment/schedule`
 
 납부/신고 예정 목록
 
@@ -509,7 +544,7 @@
 
 ---
 
-### `GET /api/v1/payment/history`
+### 7-3. `GET /api/v1/payment/history`
 
 납부/신고 이력 목록
 
@@ -559,7 +594,7 @@
 
 ---
 
-### `POST /api/v1/payment/pay`
+### 7-4. `POST /api/v1/payment/pay`
 
 즉시 납부 처리
 
@@ -590,13 +625,21 @@
 
 ---
 
-## 7. 장려금/연말정산 (Adjustment)
+## 8. 장려금/연말정산 (Adjustment)
 
-경로: `/incentives` 뷰
+| # | Method | Endpoint | 설명 | 상태 |
+|---|--------|----------|------|------|
+| 1 | GET | `/api/v1/adjustment/summary` | 요약 카드 | 구현 완료 |
+| 2 | GET | `/api/v1/adjustment/steps` | 연말정산 단계 | 구현 완료 |
+| 3 | GET | `/api/v1/adjustment/deductions` | 공제 항목 | 구현 완료 |
+| 4 | GET | `/api/v1/adjustment/incentives` | 장려금 내역 | 구현 완료 |
+| 5 | POST | `/api/v1/adjustment/calculate` | 예상세액 계산 | 구현 완료 |
+| 6 | POST | `/api/v1/adjustment/submit` | 신고서 제출 | 구현 완료 |
+| 7 | POST | `/api/v1/adjustment/incentives/apply` | 장려금 신청 | 구현 완료 |
 
 ---
 
-### `GET /api/v1/adjustment/summary`
+### 8-1. `GET /api/v1/adjustment/summary`
 
 요약 카드 3개 (연말정산 진행 단계, 환급 예상세액, 장려금 신청 심사 중 건수)
 
@@ -617,7 +660,7 @@
 
 ---
 
-### `GET /api/v1/adjustment/steps`
+### 8-2. `GET /api/v1/adjustment/steps`
 
 연말정산 단계 진행현황
 
@@ -660,7 +703,7 @@
 
 ---
 
-### `GET /api/v1/adjustment/deductions`
+### 8-3. `GET /api/v1/adjustment/deductions`
 
 주요 공제 항목 목록
 
@@ -709,7 +752,7 @@
 
 ---
 
-### `GET /api/v1/adjustment/incentives`
+### 8-4. `GET /api/v1/adjustment/incentives`
 
 장려금 신청 내역
 
@@ -759,7 +802,7 @@
 
 ---
 
-### `POST /api/v1/adjustment/calculate`
+### 8-5. `POST /api/v1/adjustment/calculate`
 
 예상세액 계산 요청
 
@@ -791,7 +834,7 @@
 
 ---
 
-### `POST /api/v1/adjustment/submit`
+### 8-6. `POST /api/v1/adjustment/submit`
 
 연말정산 신고서 제출
 
@@ -819,7 +862,7 @@
 
 ---
 
-### `POST /api/v1/adjustment/incentives/apply`
+### 8-7. `POST /api/v1/adjustment/incentives/apply`
 
 장려금 신청
 
@@ -852,13 +895,20 @@
 
 ---
 
-## 8. 사업장/전자세금계산서 (Business)
+## 9. 사업장/전자세금계산서 (Business)
 
-경로: `/business` 뷰
+| # | Method | Endpoint | 설명 | 상태 |
+|---|--------|----------|------|------|
+| 1 | GET | `/api/v1/business/summary` | 요약 카드 | 구현 완료 |
+| 2 | GET | `/api/v1/business/invoice-type-stats` | 유형별 통계 | 구현 완료 |
+| 3 | GET | `/api/v1/business/invoices/issued` | 매출(발급) 세금계산서 목록 | 구현 완료 |
+| 4 | GET | `/api/v1/business/invoices/received` | 매입(수신) 세금계산서 목록 | 구현 완료 |
+| 5 | POST | `/api/v1/business/invoices` | 세금계산서 발급 | 구현 완료 |
+| 6 | PUT | `/api/v1/business/invoices/received/{id}/confirm` | 수신 세금계산서 확인 처리 | 구현 완료 |
 
 ---
 
-### `GET /api/v1/business/summary`
+### 9-1. `GET /api/v1/business/summary`
 
 요약 카드 3개 (이번 달 발급 건수, 미전송 건수, 이번 달 매출 합계)
 
@@ -878,7 +928,7 @@
 
 ---
 
-### `GET /api/v1/business/invoice-type-stats`
+### 9-2. `GET /api/v1/business/invoice-type-stats`
 
 세금계산서 유형별 통계
 
@@ -899,9 +949,9 @@
 
 ---
 
-### `GET /api/v1/business/invoices/issued`
+### 9-3. `GET /api/v1/business/invoices/issued`
 
-발급 세금계산서 목록
+매출(발급) 세금계산서 목록
 
 **Query Params**
 
@@ -943,9 +993,9 @@
 
 ---
 
-### `GET /api/v1/business/invoices/received`
+### 9-4. `GET /api/v1/business/invoices/received`
 
-수신 세금계산서 목록
+매입(수신) 세금계산서 목록
 
 **Query Params**
 
@@ -995,7 +1045,7 @@
 
 ---
 
-### `POST /api/v1/business/invoices`
+### 9-5. `POST /api/v1/business/invoices`
 
 세금계산서 발급
 
@@ -1029,7 +1079,7 @@
 
 ---
 
-### `PUT /api/v1/business/invoices/received/{id}/confirm`
+### 9-6. `PUT /api/v1/business/invoices/received/{id}/confirm`
 
 수신 세금계산서 확인 처리
 
@@ -1055,11 +1105,16 @@
 
 ---
 
-## 9. 공지사항 (Notice)
+## 10. 공지사항 (Notice)
+
+| # | Method | Endpoint | 설명 | 상태 |
+|---|--------|----------|------|------|
+| 1 | GET | `/api/v1/notices` | 목록 조회 | 구현 완료 |
+| 2 | GET | `/api/v1/notices/{id}` | 상세 조회 | 구현 완료 |
 
 ---
 
-### `GET /api/v1/notices`
+### 10-1. `GET /api/v1/notices`
 
 공지사항 목록 (전체)
 
@@ -1096,7 +1151,7 @@
 
 ---
 
-### `GET /api/v1/notices/{id}`
+### 10-2. `GET /api/v1/notices/{id}`
 
 공지사항 상세 조회
 

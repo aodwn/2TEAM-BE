@@ -13,6 +13,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -124,13 +125,14 @@ class BusinessControllerTest {
                 .invoiceId("INV-2026-000001")
                 .status("전송완료")
                 .build();
-        given(businessService.createInvoice(eq("testUser"), any())).willReturn(response);
+        given(businessService.createInvoice(eq("testUser"), any(), any())).willReturn(response);
+
+        MockMultipartFile requestPart = new MockMultipartFile("request", "", "application/json", objectMapper.writeValueAsBytes(request));
 
         // when & then
-        mockMvc.perform(post("/api/v1/business/invoices")
-                        .session(session)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+        mockMvc.perform(multipart("/api/v1/business/invoices")
+                        .file(requestPart)
+                        .session(session))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.invoiceId").value("INV-2026-000001"));
@@ -140,15 +142,15 @@ class BusinessControllerTest {
     @DisplayName("세금계산서 발급 API 실패 - 유효성 검사 오류")
     void createInvoiceApiFailBadRequest() throws Exception {
         // given
-        given(businessService.createInvoice(eq("testUser"), any())).willThrow(new RuntimeException("유효하지 않은 세금계산서 유형입니다."));
+        given(businessService.createInvoice(eq("testUser"), any(), any())).willThrow(new RuntimeException("유효하지 않은 세금계산서 유형입니다."));
 
         CreateInvoiceRequest request = new CreateInvoiceRequest("잘못된유형", "123-45-67890", "테스트상사", 500000L, 50000L, "테스트품목", "2026-03-30");
+        MockMultipartFile requestPart = new MockMultipartFile("request", "", "application/json", objectMapper.writeValueAsBytes(request));
 
         // when & then
-        mockMvc.perform(post("/api/v1/business/invoices")
-                        .session(session)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+        mockMvc.perform(multipart("/api/v1/business/invoices")
+                        .file(requestPart)
+                        .session(session))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message").value("유효하지 않은 세금계산서 유형입니다."));
@@ -227,5 +229,21 @@ class BusinessControllerTest {
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message").value("세션이 만료되었습니다."));
     }
-}
 
+    @Test
+    @DisplayName("첨부파일 목록 조회 성공")
+    void getAttachmentsApiSuccess() throws Exception {
+        // given
+        InvoiceAttachmentResponse attachment = InvoiceAttachmentResponse.builder()
+                .id(1L)
+                .originalFileName("test.pdf")
+                .build();
+        given(businessService.getAttachments(eq("testUser"), eq(1L))).willReturn(List.of(attachment));
+
+        // when & then
+        mockMvc.perform(get("/api/v1/business/invoices/1/attachments").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data[0].originalFileName").value("test.pdf"));
+    }
+}
