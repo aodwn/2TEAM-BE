@@ -31,6 +31,7 @@ CREATE TYPE invoice_type     AS ENUM ('일반', '영세율', '수정');
 CREATE TYPE invoice_direction AS ENUM ('issued', 'received');
 CREATE TYPE step_status      AS ENUM ('completed', 'active', 'pending');
 CREATE TYPE incentive_type   AS ENUM ('근로', '자녀');
+CREATE TYPE tax_type         AS ENUM ('VAT', 'GLOBAL_INCOME', 'CORPORATE', 'WITHHOLDING', 'CAPITAL_GAINS', 'GIFT');
 ```
 
 ### 3. 테이블 생성
@@ -63,6 +64,8 @@ users
  ├── inquiry_histories
  ├── payment_schedules
  ├── payment_histories
+ ├── tax_filings              ← 빠른 신고 제출 이력 (세목별 상세 데이터)
+ │    └── tax_filing_attachments  ← 신고 첨부서류
  ├── adjustment_progresses
  │    └── adjustment_deductions
  ├── incentive_applications
@@ -93,6 +96,9 @@ CREATE TYPE step_status AS ENUM ('completed', 'active', 'pending');
 
 -- 장려금 유형
 CREATE TYPE incentive_type AS ENUM ('근로', '자녀');
+
+-- 빠른 신고 세목 유형
+CREATE TYPE tax_type AS ENUM ('VAT', 'GLOBAL_INCOME', 'CORPORATE', 'WITHHOLDING', 'CAPITAL_GAINS', 'GIFT');
 ```
 
 ---
@@ -265,6 +271,87 @@ CREATE INDEX idx_payment_histories_acted_at ON payment_histories(acted_at DESC);
 
 ---
 
+### `tax_filings`
+
+빠른 신고(`POST /payment/filing`) 제출 이력. 세목별 신고 상세 데이터를 보관합니다.
+신고 완료 시 `payment_histories`에도 요약 레코드(`payment_type = '신고'`)를 함께 삽입하여
+납부/신고 통합 이력 조회(GET /payment/history)에서 노출합니다.
+
+```sql
+CREATE TABLE tax_filings (
+    id              BIGSERIAL       PRIMARY KEY,
+    user_id         BIGINT          NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    filing_no       VARCHAR(30)     NOT NULL UNIQUE,            -- "FIL-2026-00512"
+    tax_type        tax_type        NOT NULL,                   -- 세목 ENUM
+    tax_period      VARCHAR(50)     NOT NULL,                   -- "2026년 1기", "2025년 귀속" 등
+    deadline        DATE,                                       -- 신고 기한 (수시신고는 NULL)
+    tax_amount      BIGINT,                                     -- 신고 세액 (없으면 NULL)
+    form_data       JSONB           NOT NULL,                   -- 세목별 신고서 상세 내용
+    status          VARCHAR(20)     NOT NULL DEFAULT '신고완료', -- "신고완료" | "처리중"
+    filed_at        TIMESTAMPTZ     NOT NULL DEFAULT NOW(),
+    created_at      TIMESTAMPTZ     NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ     NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_tax_filings_user_id  ON tax_filings(user_id);
+CREATE INDEX idx_tax_filings_tax_type ON tax_filings(user_id, tax_type);
+CREATE INDEX idx_tax_filings_filed_at ON tax_filings(filed_at DESC);
+```
+
+**`form_data` JSONB 구조 (세목별)**
+
+| `tax_type` | `form_data` 주요 키 |
+|------------|----------------------|
+| `VAT` | `taxPeriod`, `taxpayerType`, `taxableAmount`, `taxAmount` |
+| `GLOBAL_INCOME` | `taxYear`, `incomeTypes[]`, `totalIncome`, `necessaryExpenses` |
+| `CORPORATE` | `fiscalYear`, `corporationType`, `taxableIncome`, `calculatedTax` |
+| `WITHHOLDING` | `taxYearMonth`, `paymentYearMonth`, `withholdingTax`, `localIncomeTax` |
+| `CAPITAL_GAINS` | `taxYear`, `assetType`, `transferAmount`, `acquisitionAmount`, `necessaryExpenses`, `transferDate`, `acquisitionDate` |
+| `GIFT` | `taxYear`, `giftDate`, `donorName`, `donorRelation`, `giftAssetType`, `giftAmount` |
+
+> **`prefilled` 데이터 출처:** 7-6(`GET /payment/filing/{taxType}/form`) 에서 반환하는 `prefilled` 값은
+> `payment_schedules` 테이블에서 해당 사용자·세목과 일치하는 미납 예정 건의 `amount`, `tax_period`, `deadline`을 읽어옵니다.
+> 일치하는 예정 건이 없으면 `prefilled: null`을 반환합니다.
+
+---
+
+### `tax_filing_attachments`
+
+빠른 신고(`POST /payment/filing`) 제출 시 첨부한 증빙서류를 관리합니다.
+`invoice_attachments`와 동일한 구조이며, FK 대상만 `tax_filings`입니다.
+파일은 `./uploads/filings/YYYY/MM/DD/UUID` 경로에 저장됩니다.
+
+```sql
+CREATE TABLE tax_filing_attachments (
+    id                 BIGSERIAL    PRIMARY KEY,
+    tax_filing_id      BIGINT       NOT NULL REFERENCES tax_filings(id) ON DELETE CASCADE,
+    original_file_name VARCHAR(255) NOT NULL,
+    stored_file_name   VARCHAR(255) NOT NULL,           -- UUID (확장자 제거)
+    file_path          VARCHAR(500) NOT NULL,           -- filings/YYYY/MM/DD/UUID
+    file_size          BIGINT       NOT NULL,
+    content_type       VARCHAR(100),
+    created_at         TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_tax_filing_attachments_filing_id ON tax_filing_attachments(tax_filing_id);
+```
+
+**세목별 주요 첨부서류**
+
+| `tax_type` | 첨부 필요성 | 주요 서류 |
+|------------|-----------|-----------|
+| `VAT` | 선택 | 세금계산서 합계표, 영수증 |
+| `GLOBAL_INCOME` | 선택 | 소득 증빙, 경비 영수증 |
+| `CORPORATE` | 높음 | 재무제표, 세무조정계산서 |
+| `WITHHOLDING` | 낮음 | 지급명세서 |
+| `CAPITAL_GAINS` | 높음 | 매매계약서, 취득·양도 증빙 |
+| `GIFT` | 높음 | 증여계약서, 재산평가 서류 |
+
+> 6개 세목 모두 첨부는 선택사항(`required = false`)입니다.
+> 허용 확장자·최대 크기는 `invoice_attachments`와 동일 (pdf, png, jpg, jpeg, gif, xlsx, xls, docx, doc / 10MB)
+
+---
+
 ## 7. 장려금/연말정산
 
 ### `adjustment_progresses`
@@ -388,6 +475,8 @@ CREATE INDEX idx_tax_invoices_transmitted ON tax_invoices(user_id, transmitted) 
 | `inquiry_histories` | `user_id`, `acted_at DESC` | 사용자별 이력 페이징 |
 | `payment_schedules` | `user_id`, `deadline` | 기한 임박 건 정렬 |
 | `payment_histories` | `user_id`, `acted_at DESC` | 사용자별 납부 이력 |
+| `tax_filings` | `user_id`, `user_id + tax_type`, `filed_at DESC` | 세목별 신고 이력 조회 |
+| `tax_filing_attachments` | `tax_filing_id` | 신고별 첨부파일 조회 |
 | `adjustment_progresses` | `user_id` | 연도별 진행 상태 조회 |
 | `adjustment_deductions` | `progress_id` | 연말정산 공제 항목 조회 |
 | `incentive_applications` | `user_id`, `tax_year` | 장려금 신청 이력 |

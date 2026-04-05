@@ -22,4 +22,6 @@ public interface PaymentScheduleRepository extends JpaRepository<PaymentSchedule
     Optional<PaymentSchedule> findByUserAndTaxNameAndTaxPeriod(
         User user, String taxName, String taxPeriod
     );
+
+    List<PaymentSchedule> findByUser_IdAndIsPaidFalseAndTaxNameContainingOrderByDeadlineAsc(Long userId, String taxNameKeyword);
 }

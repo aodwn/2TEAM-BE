@@ -13,12 +13,12 @@
 4. [주소 검색 (Address)](#4-주소-검색-address) — 1개 API (구현 완료)
 5. [대시보드 (Dashboard)](#5-대시보드-dashboard) — 2개 API (구현 완료)
 6. [조회/발급 (Inquiry)](#6-조회발급-inquiry) — 3개 API (구현 완료)
-7. [신고/납부 (Payment)](#7-신고납부-payment) — 4개 API (구현 완료)
+7. [신고/납부 (Payment)](#7-신고납부-payment) — 9개 API (구현 완료: 9 / 미구현: 0)
 8. [장려금/연말정산 (Adjustment)](#8-장려금연말정산-adjustment) — 7개 API (구현 완료)
 9. [사업장/전자세금계산서 (Business)](#9-사업장전자세금계산서-business) — 6개 API (구현 완료)
 10. [공지사항 (Notice)](#10-공지사항-notice) — 2개 API (구현 완료)
 
-> 총 33개 엔드포인트 — 전체 구현 완료
+> 총 38개 엔드포인트 — 38개 구현 완료, 0개 미구현
 
 ---
 
@@ -474,6 +474,11 @@
 | 2 | GET | `/api/v1/payment/schedule` | 납부 예정 목록 | 구현 완료 |
 | 3 | GET | `/api/v1/payment/history` | 납부 이력 | 구현 완료 |
 | 4 | POST | `/api/v1/payment/pay` | 즉시 납부 | 구현 완료 |
+| 5 | GET | `/api/v1/payment/filing/types` | 빠른 신고 세목 목록 조회 | 구현 완료 |
+| 6 | GET | `/api/v1/payment/filing/{taxType}/form` | 세목별 신고 양식 정보 조회 | 구현 완료 |
+| 7 | POST | `/api/v1/payment/filing` | 빠른 신고 제출 (multipart) | 구현 완료 |
+| 8 | GET | `/api/v1/payment/filing/{filingId}/attachments` | 신고 첨부파일 목록 조회 | 구현 완료 |
+| 9 | GET | `/api/v1/payment/filing/{filingId}/attachments/{attachmentId}/download` | 첨부파일 다운로드 | 구현 완료 |
 
 ---
 
@@ -622,6 +627,344 @@
   "message": null
 }
 ```
+
+---
+
+### 7-5. `GET /api/v1/payment/filing/types`
+
+빠른 신고 세목 목록 조회 (신고/납부 화면의 "빠른 신고" 버튼 렌더링용)
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": [
+    { "taxType": "VAT",           "label": "부가가치세 신고" },
+    { "taxType": "GLOBAL_INCOME", "label": "종합소득세 신고" },
+    { "taxType": "CORPORATE",     "label": "법인세 신고" },
+    { "taxType": "WITHHOLDING",   "label": "원천세 신고" },
+    { "taxType": "CAPITAL_GAINS", "label": "양도소득세 신고" },
+    { "taxType": "GIFT",          "label": "증여세 신고" }
+  ],
+  "message": null
+}
+```
+
+> `taxType` 값은 7-6, 7-7 API의 `taxType` 파라미터와 동일하게 사용합니다.
+
+---
+
+### 7-6. `GET /api/v1/payment/filing/{taxType}/form`
+
+세목별 신고 양식 기본 정보 조회. 사용자가 신고 버튼을 클릭했을 때 신고서 작성 화면에 미리 채워줄 정보를 반환합니다.
+`prefilled` 값은 `payment_schedules` 테이블에서 해당 사용자·세목과 일치하는 미납 예정 건을 조회해 채웁니다. 일치하는 건이 없으면 `prefilled: null`을 반환합니다.
+
+**Path Params**
+
+| 파라미터 | 타입 | 설명 |
+|---------|------|------|
+| `taxType` | String | `VAT` \| `GLOBAL_INCOME` \| `CORPORATE` \| `WITHHOLDING` \| `CAPITAL_GAINS` \| `GIFT` |
+
+**Response — VAT (부가가치세)**
+
+```json
+{
+  "success": true,
+  "data": {
+    "taxType": "VAT",
+    "label": "부가가치세 신고",
+    "deadline": "2026-07-25",
+    "taxPeriod": "2026년 1기",
+    "taxpayerType": "일반과세자",
+    "prefilled": {
+      "taxableAmount": 25052415,
+      "taxAmount": 2505241
+    }
+  },
+  "message": null
+}
+```
+
+**Response — GLOBAL_INCOME (종합소득세)**
+
+```json
+{
+  "success": true,
+  "data": {
+    "taxType": "GLOBAL_INCOME",
+    "label": "종합소득세 신고",
+    "deadline": "2026-05-31",
+    "taxYear": 2025,
+    "prefilled": {
+      "totalIncome": 42000000,
+      "businessIncome": 38000000,
+      "otherIncome": 4000000
+    }
+  },
+  "message": null
+}
+```
+
+**Response — CORPORATE (법인세)**
+
+```json
+{
+  "success": true,
+  "data": {
+    "taxType": "CORPORATE",
+    "label": "법인세 신고",
+    "deadline": "2026-03-31",
+    "fiscalYear": "2025-01-01~2025-12-31",
+    "prefilled": {
+      "taxableIncome": 150000000,
+      "calculatedTax": 19500000
+    }
+  },
+  "message": null
+}
+```
+
+**Response — WITHHOLDING (원천세)**
+
+```json
+{
+  "success": true,
+  "data": {
+    "taxType": "WITHHOLDING",
+    "label": "원천세 신고",
+    "deadline": "2026-04-10",
+    "taxYearMonth": "2026-03",
+    "prefilled": {
+      "paymentYearMonth": "2026-03",
+      "withholdingTax": 320000
+    }
+  },
+  "message": null
+}
+```
+
+**Response — CAPITAL_GAINS (양도소득세)**
+
+```json
+{
+  "success": true,
+  "data": {
+    "taxType": "CAPITAL_GAINS",
+    "label": "양도소득세 신고",
+    "deadline": "2026-05-31",
+    "taxYear": 2025,
+    "prefilled": null
+  },
+  "message": null
+}
+```
+
+**Response — GIFT (증여세)**
+
+```json
+{
+  "success": true,
+  "data": {
+    "taxType": "GIFT",
+    "label": "증여세 신고",
+    "deadline": null,
+    "taxYear": 2025,
+    "prefilled": null
+  },
+  "message": null
+}
+```
+
+> `deadline`: 신고 기한이 정해진 세목만 값이 있으며, 수시신고 세목(양도소득세 일부, 증여세)은 `null`
+> `prefilled`: 시스템에서 미리 채울 수 있는 값이 없으면 `null`
+
+---
+
+### 7-7. `POST /api/v1/payment/filing`
+
+빠른 신고 제출. `multipart/form-data` 형식으로 전송합니다.
+세목별 필수 필드가 다르므로 `taxType`에 따라 `formData` 구조가 달라집니다.
+
+**Request (multipart/form-data)**
+
+| Part | 타입 | 필수 | 설명 |
+|------|------|------|------|
+| `request` | JSON | Y | 신고서 데이터 (`taxType` + `formData`) |
+| `attachments` | 파일 배열 | N | 증빙서류 (pdf, png, jpg, jpeg, gif, xlsx, xls, docx, doc / 최대 10MB) |
+
+**`request` Part 구조**
+
+```json
+{
+  "taxType": "string",
+  "formData": { }
+}
+```
+
+**`formData` 구조 — VAT (부가가치세)**
+
+```json
+{
+  "taxPeriod": "2026년 1기",
+  "taxpayerType": "일반과세자",
+  "taxableAmount": 25052415,
+  "taxAmount": 2505241
+}
+```
+
+**`formData` 구조 — GLOBAL_INCOME (종합소득세)**
+
+```json
+{
+  "taxYear": 2025,
+  "incomeTypes": ["사업소득", "기타소득"],
+  "totalIncome": 42000000,
+  "necessaryExpenses": 8000000
+}
+```
+
+> `incomeTypes` 허용값: `"사업소득"` | `"근로소득"` | `"이자소득"` | `"배당소득"` | `"연금소득"` | `"기타소득"`
+
+**`formData` 구조 — CORPORATE (법인세)**
+
+```json
+{
+  "fiscalYear": "2025-01-01~2025-12-31",
+  "corporationType": "중소기업",
+  "taxableIncome": 150000000,
+  "calculatedTax": 19500000
+}
+```
+
+> `corporationType` 허용값: `"중소기업"` | `"일반법인"` | `"공익법인"`
+
+**`formData` 구조 — WITHHOLDING (원천세)**
+
+```json
+{
+  "taxYearMonth": "2026-03",
+  "paymentYearMonth": "2026-03",
+  "withholdingTax": 320000,
+  "localIncomeTax": 32000
+}
+```
+
+**`formData` 구조 — CAPITAL_GAINS (양도소득세)**
+
+```json
+{
+  "taxYear": 2025,
+  "assetType": "부동산",
+  "transferAmount": 550000000,
+  "acquisitionAmount": 420000000,
+  "necessaryExpenses": 5000000,
+  "transferDate": "2025-11-15",
+  "acquisitionDate": "2018-03-20"
+}
+```
+
+> `assetType` 허용값: `"부동산"` | `"주식"` | `"기타"`
+
+**`formData` 구조 — GIFT (증여세)**
+
+```json
+{
+  "taxYear": 2025,
+  "giftDate": "2025-08-10",
+  "donorName": "string",
+  "donorRelation": "부모",
+  "giftAssetType": "현금",
+  "giftAmount": 50000000
+}
+```
+
+> `donorRelation` 허용값: `"부모"` | `"조부모"` | `"배우자"` | `"기타친족"` | `"타인"`
+> `giftAssetType` 허용값: `"현금"` | `"부동산"` | `"주식"` | `"기타"`
+
+**Response (공통)**
+
+```json
+{
+  "success": true,
+  "data": {
+    "filingId": "FIL-2026-00512",
+    "taxType": "VAT",
+    "label": "부가가치세 신고",
+    "filedAt": "2026-04-05T10:30:00",
+    "status": "신고완료"
+  },
+  "message": null
+}
+```
+
+> `status` 값: `"신고완료"` | `"처리중"` (비동기 검증이 필요한 경우)
+
+**저장 동작**
+
+신고 제출 시 서버는 두 테이블에 동시 기록합니다.
+
+| 테이블 | 저장 내용 |
+|--------|-----------|
+| `tax_filings` | `filing_no`, `tax_type`, `tax_period`, `tax_amount`, `form_data`(전체 신고서) |
+| `payment_histories` | `payment_type = '신고'`, `tax_name`, `amount`, `status` (이력 통합 조회용 요약) |
+
+`GET /payment/history` (7-3)에서 신고 이력이 함께 표시되는 것은 `payment_histories`의 요약 레코드를 읽기 때문입니다.
+
+---
+
+### 7-8. `GET /api/v1/payment/filing/{filingId}/attachments`
+
+신고 첨부파일 목록 조회
+
+**Path Params**
+
+| 파라미터 | 타입 | 설명 |
+|---------|------|------|
+| `filingId` | String | 신고 번호 (`"FIL-2026-00512"`) |
+
+**Response**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": 1,
+      "originalFileName": "매매계약서.pdf",
+      "fileSize": 524288,
+      "contentType": "application/pdf",
+      "createdAt": "2026-04-05T10:30:00"
+    }
+  ],
+  "message": null
+}
+```
+
+---
+
+### 7-9. `GET /api/v1/payment/filing/{filingId}/attachments/{attachmentId}/download`
+
+신고 첨부파일 다운로드
+
+**Path Params**
+
+| 파라미터 | 타입 | 설명 |
+|---------|------|------|
+| `filingId` | String | 신고 번호 |
+| `attachmentId` | Long | 첨부파일 ID |
+
+**Response**
+
+파일 바이너리 스트림 반환.
+
+```
+Content-Type: [저장된 MIME 타입]
+Content-Disposition: attachment; filename="[원본 파일명]"
+X-Content-Type-Options: nosniff
+```
+
+> 본인 신고 건의 첨부파일만 다운로드 가능. 타인의 신고 건 접근 시 403 반환.
 
 ---
 
