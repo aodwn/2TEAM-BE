@@ -169,12 +169,17 @@ public class BusinessService {
                     .status("전송완료")
                     .build();
 
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             // 실패 시 저장된 파일 삭제 (Cleanup)
             for (StoredFileInfo fileInfo : storedFiles) {
                 fileStorageService.delete(fileInfo.getFilePath());
             }
             throw e;
+        } catch (Exception e) {
+            for (StoredFileInfo fileInfo : storedFiles) {
+                fileStorageService.delete(fileInfo.getFilePath());
+            }
+            throw new RuntimeException("세금계산서 발급 중 오류가 발생했습니다.", e);
         }
     }
 

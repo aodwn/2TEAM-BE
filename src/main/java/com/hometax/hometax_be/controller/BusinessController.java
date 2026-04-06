@@ -81,10 +81,22 @@ public class BusinessController {
     }
 
     @PostMapping(value = "/invoices", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ApiResponse<CreateInvoiceResponse>> createInvoice(
-            @Valid @RequestPart("request") CreateInvoiceRequest request,
+    public ResponseEntity<ApiResponse<CreateInvoiceResponse>> createInvoiceMultipart(
+            @ModelAttribute @Valid CreateInvoiceRequest request,
             @RequestPart(value = "attachments", required = false) MultipartFile[] attachments,
             HttpSession session) {
+        return handleCreateInvoice(request, attachments, session);
+    }
+
+    @PostMapping(value = "/invoices", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ApiResponse<CreateInvoiceResponse>> createInvoiceJson(
+            @RequestBody @Valid CreateInvoiceRequest request,
+            HttpSession session) {
+        return handleCreateInvoice(request, null, session);
+    }
+
+    private ResponseEntity<ApiResponse<CreateInvoiceResponse>> handleCreateInvoice(
+            CreateInvoiceRequest request, MultipartFile[] attachments, HttpSession session) {
         String userLoginId = (String) session.getAttribute("userId");
         if (userLoginId == null) {
             return ResponseEntity.status(401).body(ApiResponse.error("세션이 만료되었습니다."));
