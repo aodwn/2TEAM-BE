@@ -1,17 +1,11 @@
 package com.hometax.hometax_be.service;
 
-import com.hometax.hometax_be.domain.entity.AdjustmentDeduction;
-import com.hometax.hometax_be.domain.entity.AdjustmentProgress;
-import com.hometax.hometax_be.domain.entity.IncentiveApplication;
-import com.hometax.hometax_be.domain.entity.User;
+import com.hometax.hometax_be.domain.entity.*;
 import com.hometax.hometax_be.domain.enums.IncentiveType;
 import com.hometax.hometax_be.domain.enums.StepStatus;
 import com.hometax.hometax_be.dto.PagedResponse;
 import com.hometax.hometax_be.dto.adjustment.*;
-import com.hometax.hometax_be.repository.AdjustmentDeductionRepository;
-import com.hometax.hometax_be.repository.AdjustmentProgressRepository;
-import com.hometax.hometax_be.repository.IncentiveApplicationRepository;
-import com.hometax.hometax_be.repository.UserRepository;
+import com.hometax.hometax_be.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -37,6 +31,8 @@ public class AdjustmentService {
     private final AdjustmentDeductionRepository adjustmentDeductionRepository;
     private final IncentiveApplicationRepository incentiveApplicationRepository;
     private final UserRepository userRepository;
+    private final DeductionSubmissionRepository deductionSubmissionRepository;
+    private final FileStorageService fileStorageService;
 
     public AdjustmentSummaryResponse getSummaryByLoginId(String userLoginId) {
         User user = userRepository.findByUserLoginId(userLoginId)
@@ -81,6 +77,219 @@ public class AdjustmentService {
         User user = userRepository.findByUserLoginId(userLoginId)
                 .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
         return submit(user.getId(), request);
+    }
+
+    public DeductionDataListResponse getDeductionDataByLoginId(String userLoginId, Integer taxYear) {
+        User user = userRepository.findByUserLoginId(userLoginId)
+                .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
+        return getDeductionData(user.getId(), taxYear);
+    }
+
+    @Transactional
+    public DeductionDataItem addDeductionDataByLoginId(String userLoginId, AddDeductionDataRequest request) {
+        User user = userRepository.findByUserLoginId(userLoginId)
+                .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
+        return addDeductionData(user.getId(), request);
+    }
+
+    @Transactional
+    public DeductionDataItem updateDeductionDataByLoginId(String userLoginId, Long id, UpdateDeductionDataRequest request) {
+        User user = userRepository.findByUserLoginId(userLoginId)
+                .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
+        return updateDeductionData(user.getId(), id, request);
+    }
+
+    @Transactional
+    public void deleteDeductionDataByLoginId(String userLoginId, Long id) {
+        User user = userRepository.findByUserLoginId(userLoginId)
+                .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
+        deleteDeductionData(user.getId(), id);
+    }
+
+    @Transactional
+    public ConfirmDeductionDataResponse confirmDeductionDataByLoginId(String userLoginId, ConfirmDeductionDataRequest request) {
+        User user = userRepository.findByUserLoginId(userLoginId)
+                .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
+        return confirmDeductionData(user.getId(), request);
+    }
+
+    public DeductionDataListResponse getDeductionData(Long userId, Integer taxYear) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
+
+        AdjustmentProgress progress = adjustmentProgressRepository.findByUserAndTaxYear(user, taxYear)
+                .orElse(null);
+
+        List<DeductionSubmission> submissions = deductionSubmissionRepository.findAllByUserAndTaxYear(user, taxYear);
+        Long totalAmount = submissions.stream().mapToLong(DeductionSubmission::getAmount).sum();
+
+        List<DeductionDataItem> items = submissions.stream()
+                .map(s -> DeductionDataItem.builder()
+                        .id(s.getId())
+                        .category(s.getCategory())
+                        .name(s.getName())
+                        .amount(s.getAmount())
+                        .documentName(s.getDocumentName())
+                        .documentUrl(s.getDocumentUrl())
+                        .note(s.getNote())
+                        .createdAt(s.getCreatedAt())
+                        .build())
+                .collect(Collectors.toList());
+
+        boolean isConfirmed = false;
+        LocalDateTime confirmedAt = null;
+        if (!submissions.isEmpty()) {
+            isConfirmed = submissions.get(0).getConfirmed();
+            confirmedAt = submissions.get(0).getConfirmedAt();
+        }
+
+        return DeductionDataListResponse.builder()
+                .taxYear(taxYear)
+                .isConfirmed(isConfirmed)
+                .confirmedAt(confirmedAt)
+                .totalAmount(totalAmount)
+                .items(items)
+                .build();
+    }
+
+    @Transactional
+    public DeductionDataItem addDeductionData(Long userId, AddDeductionDataRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
+
+        AdjustmentProgress progress = adjustmentProgressRepository.findByUserAndTaxYear(user, request.getTaxYear())
+                .orElseGet(() -> {
+                    AdjustmentProgress newProgress = AdjustmentProgress.builder()
+                            .user(user)
+                            .taxYear(request.getTaxYear())
+                            .currentStep(1)
+                            .totalSteps(4)
+                            .build();
+                    return adjustmentProgressRepository.save(newProgress);
+                });
+
+        if (progress.getCurrentStep() > 1) {
+            throw new RuntimeException("이미 제출 확정된 연도입니다.");
+        }
+
+        String documentUrl = null;
+        String documentName = null;
+
+        if (request.getFile() != null && !request.getFile().isEmpty()) {
+            com.hometax.hometax_be.dto.business.StoredFileInfo fileInfo = fileStorageService.store(request.getFile());
+            documentUrl = "/api/v1/business/attachments/download?filePath=" + fileInfo.getFilePath(); // Reuse existing download endpoint pattern or logic
+            documentName = fileInfo.getOriginalFileName();
+        }
+
+        DeductionSubmission submission = DeductionSubmission.builder()
+                .user(user)
+                .adjustmentProgress(progress)
+                .taxYear(request.getTaxYear())
+                .category(request.getCategory())
+                .name(request.getName())
+                .amount(request.getAmount())
+                .documentUrl(documentUrl)
+                .documentName(documentName)
+                .note(request.getNote())
+                .confirmed(false)
+                .build();
+
+        deductionSubmissionRepository.save(submission);
+
+        return DeductionDataItem.builder()
+                .id(submission.getId())
+                .category(submission.getCategory())
+                .name(submission.getName())
+                .amount(submission.getAmount())
+                .documentName(submission.getDocumentName())
+                .documentUrl(submission.getDocumentUrl())
+                .note(submission.getNote())
+                .createdAt(LocalDateTime.now()) // Will be set by Auditing anyway
+                .build();
+    }
+
+    @Transactional
+    public DeductionDataItem updateDeductionData(Long userId, Long id, UpdateDeductionDataRequest request) {
+        DeductionSubmission submission = deductionSubmissionRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("항목을 찾을 수 없습니다."));
+
+        if (!submission.getUser().getId().equals(userId)) {
+            throw new RuntimeException("접근 권한이 없습니다.");
+        }
+
+        if (submission.getConfirmed()) {
+            throw new RuntimeException("이미 제출 확정된 연도입니다.");
+        }
+
+        if (request.getName() != null) submission.setName(request.getName());
+        if (request.getAmount() != null) submission.setAmount(request.getAmount());
+        if (request.getNote() != null) submission.setNote(request.getNote());
+
+        deductionSubmissionRepository.save(submission);
+
+        return DeductionDataItem.builder()
+                .id(submission.getId())
+                .category(submission.getCategory())
+                .name(submission.getName())
+                .amount(submission.getAmount())
+                .documentName(submission.getDocumentName())
+                .documentUrl(submission.getDocumentUrl())
+                .note(submission.getNote())
+                .createdAt(submission.getCreatedAt())
+                .build();
+    }
+
+    @Transactional
+    public void deleteDeductionData(Long userId, Long id) {
+        DeductionSubmission submission = deductionSubmissionRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("항목을 찾을 수 없습니다."));
+
+        if (!submission.getUser().getId().equals(userId)) {
+            throw new RuntimeException("접근 권한이 없습니다.");
+        }
+
+        if (submission.getConfirmed()) {
+            throw new RuntimeException("이미 제출 확정된 연도입니다.");
+        }
+
+        deductionSubmissionRepository.delete(submission);
+    }
+
+    @Transactional
+    public ConfirmDeductionDataResponse confirmDeductionData(Long userId, ConfirmDeductionDataRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
+
+        List<DeductionSubmission> submissions = deductionSubmissionRepository.findAllByUserAndTaxYear(user, request.getTaxYear());
+        if (submissions.isEmpty()) {
+            throw new RuntimeException("제출할 항목이 없습니다.");
+        }
+
+        if (submissions.get(0).getConfirmed()) {
+            throw new RuntimeException("이미 확정된 연도입니다.");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        for (DeductionSubmission s : submissions) {
+            s.setConfirmed(true);
+            s.setConfirmedAt(now);
+        }
+        deductionSubmissionRepository.saveAll(submissions);
+
+        AdjustmentProgress progress = adjustmentProgressRepository.findByUserAndTaxYear(user, request.getTaxYear())
+                .orElseThrow(() -> new RuntimeException("연말정산 데이터를 찾을 수 없습니다."));
+
+        progress.setCurrentStep(2);
+        adjustmentProgressRepository.save(progress);
+
+        Long totalAmount = submissions.stream().mapToLong(DeductionSubmission::getAmount).sum();
+
+        return ConfirmDeductionDataResponse.builder()
+                .taxYear(request.getTaxYear())
+                .totalSubmitted(submissions.size())
+                .totalAmount(totalAmount)
+                .confirmedAt(now)
+                .build();
     }
 
     public AdjustmentSummaryResponse getSummary(Long userId) {

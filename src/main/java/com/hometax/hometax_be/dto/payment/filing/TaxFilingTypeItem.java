@@ -1,0 +1,15 @@
+package com.hometax.hometax_be.dto.payment.filing;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class TaxFilingTypeItem {
+    private String taxType;
+    private String label;
+}

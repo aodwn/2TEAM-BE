@@ -1,15 +1,18 @@
 package com.hometax.hometax_be.service;
 
+import com.hometax.hometax_be.domain.entity.PaymentSchedule;
 import com.hometax.hometax_be.domain.entity.TaxInvoice;
 import com.hometax.hometax_be.domain.entity.User;
 import com.hometax.hometax_be.dto.PagedResponse;
 import com.hometax.hometax_be.dto.business.*;
+import com.hometax.hometax_be.repository.PaymentScheduleRepository;
 import com.hometax.hometax_be.repository.TaxInvoiceRepository;
 import com.hometax.hometax_be.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -37,6 +40,9 @@ class BusinessServiceTest {
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private PaymentScheduleRepository paymentScheduleRepository;
 
     @InjectMocks
     private BusinessService businessService;
@@ -143,19 +149,51 @@ class BusinessServiceTest {
     }
 
     @Test
-    @DisplayName("세금계산서 발급 성공")
+    @DisplayName("세금계산서 발급 성공 및 납부 일정 업데이트")
     void createInvoiceSuccess() {
         // given
         given(userRepository.findByUserLoginId("testUser")).willReturn(Optional.of(testUser));
         CreateInvoiceRequest request = new CreateInvoiceRequest("일반", "123-45-67890", "테스트상사", 500000L, 50000L, "품목", "2026-03-30");
+        
+        given(taxInvoiceRepository.sumTaxAmountByUserAndDirectionAndPeriod(eq(testUser), eq("issued"), any(), any()))
+                .willReturn(50000L);
+        given(paymentScheduleRepository.findByUserAndTaxNameAndTaxPeriod(eq(testUser), eq("부가가치세"), anyString()))
+                .willReturn(Optional.empty());
 
         // when
-        CreateInvoiceResponse response = businessService.createInvoice("testUser", request);
+        CreateInvoiceResponse response = businessService.createInvoice("testUser", request, null);
 
         // then
         assertThat(response.getInvoiceId()).startsWith("INV-");
         assertThat(response.getStatus()).isEqualTo("전송완료");
         verify(taxInvoiceRepository).save(any(TaxInvoice.class));
+        verify(paymentScheduleRepository).save(any(PaymentSchedule.class));
+    }
+
+    @Test
+    @DisplayName("세금계산서 발급 시 기존 납부 일정 업데이트")
+    void createInvoiceUpdatesExistingSchedule() {
+        // given
+        given(userRepository.findByUserLoginId("testUser")).willReturn(Optional.of(testUser));
+        CreateInvoiceRequest request = new CreateInvoiceRequest("일반", "123-45-67890", "테스트상사", 500000L, 50000L, "품목", "2026-03-30");
+        
+        PaymentSchedule existingSchedule = PaymentSchedule.builder()
+                .user(testUser)
+                .taxName("부가가치세")
+                .taxPeriod("2026년 1기")
+                .amount(100000L)
+                .build();
+                
+        given(taxInvoiceRepository.sumTaxAmountByUserAndDirectionAndPeriod(eq(testUser), eq("issued"), any(), any()))
+                .willReturn(150000L);
+        given(paymentScheduleRepository.findByUserAndTaxNameAndTaxPeriod(eq(testUser), eq("부가가치세"), eq("2026년 1기")))
+                .willReturn(Optional.of(existingSchedule));
+
+        // when
+        businessService.createInvoice("testUser", request, null);
+
+        // then
+        assertThat(existingSchedule.getAmount()).isEqualTo(150000L);
     }
 
     @Test
@@ -166,7 +204,7 @@ class BusinessServiceTest {
         CreateInvoiceRequest request = new CreateInvoiceRequest("잘못된유형", "123-45-67890", "테스트상사", 500000L, 50000L, "품목", "2026-03-30");
 
         // when & then
-        assertThatThrownBy(() -> businessService.createInvoice("testUser", request))
+        assertThatThrownBy(() -> businessService.createInvoice("testUser", request, null))
                 .isInstanceOf(RuntimeException.class)
                 .hasMessage("유효하지 않은 세금계산서 유형입니다.");
     }
@@ -179,7 +217,7 @@ class BusinessServiceTest {
         CreateInvoiceRequest request = new CreateInvoiceRequest("일반", "123-45-67890", "테스트상사", 500000L, 50000L, "품목", "2026-03");
 
         // when & then
-        assertThatThrownBy(() -> businessService.createInvoice("testUser", request))
+        assertThatThrownBy(() -> businessService.createInvoice("testUser", request, null))
                 .isInstanceOf(RuntimeException.class)
                 .hasMessage("발급일 형식이 올바르지 않습니다. (YYYY-MM-DD)");
     }
