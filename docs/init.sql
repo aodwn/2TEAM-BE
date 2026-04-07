@@ -35,7 +35,8 @@ CREATE TYPE incentive_type    AS ENUM ('근로', '자녀');
 INSERT INTO users (
     user_login_id, password_hash, name, resident_id_masked,
     email, phone, address, address_detail,
-    notify_email, notify_sms
+    notify_email, notify_sms,
+    created_at, updated_at
 ) VALUES (
     'kimgooksae',
     '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lF26',
@@ -46,70 +47,75 @@ INSERT INTO users (
     '서울특별시 강남구 테헤란로 123',
     '456호',
     TRUE,
-    FALSE
+    FALSE,
+    NOW(), NOW()
 );
 
 -- 공지사항 더미
-INSERT INTO notices (badge, badge_label, title, content, published_at)
+INSERT INTO notices (badge, badge_label, title, content, published_at, created_at, updated_at)
 VALUES (
     'new', '신규',
     '2026년 1기 부가가치세 신고 안내',
     '2026년 1기 부가가치세 신고 기간(2026-04-01 ~ 2026-04-25)을 안내드립니다.',
-    '2026-03-27'
+    '2026-03-27',
+    NOW(), NOW()
 );
 
 -- 납부 예정 더미 (user_id = 1)
-INSERT INTO payment_schedules (user_id, badge, badge_label, tax_name, tax_period, deadline, amount, is_paid)
+INSERT INTO payment_schedules (user_id, badge, badge_label, tax_name, tax_period, deadline, amount, is_paid, created_at, updated_at)
 VALUES
-    (1, 'import', '기한임박', '부가가치세', '2026년 1기',  '2026-04-01', 870000, FALSE),
-    (1, 'default', '예정',   '종합소득세', '2025년 귀속', '2026-05-31', 380000, FALSE),
-    (1, 'new',    '환급예정', '원천세',     '2026년 2월',  '2026-03-10', NULL,   FALSE);
+    (1, 'import', '기한임박', '부가가치세', '2026년 1기',  '2026-04-01', 870000, FALSE, NOW(), NOW()),
+    (1, 'default', '예정',   '종합소득세', '2025년 귀속', '2026-05-31', 380000, FALSE, NOW(), NOW()),
+    (1, 'new',    '환급예정', '원천세',     '2026년 2월',  '2026-03-10', NULL,   FALSE, NOW(), NOW());
 
 -- 납부 이력 더미
 INSERT INTO payment_histories (
-    user_id, schedule_id, payment_no, payment_type,
+    user_id, payment_no, payment_type,
     badge_label, tax_name, amount, status,
-    payment_method, paid_at, acted_at
+    payment_method, paid_at, acted_at,
+    created_at, updated_at
 ) VALUES (
-    1, NULL, 'PAY-2026-00001', '납부',
+    1, 'PAY-2026-00001', '납부',
     '납부', '부가가치세', 620000, '납부완료',
-    '계좌이체', '2026-03-25T10:00:00+09', '2026-03-25'
+    '계좌이체', '2026-03-25T10:00:00+09', '2026-03-25',
+    NOW(), NOW()
 );
 
 -- 조회/발급 이력 더미
-INSERT INTO inquiry_histories (user_id, badge, badge_label, title, status, acted_at)
-VALUES (1, 'new', '발급', '사업자등록증명', '발급완료', '2026-03-27');
+INSERT INTO inquiry_histories (user_id, badge, badge_label, title, status, acted_at, created_at)
+VALUES (1, 'new', '발급', '사업자등록증명', '발급완료', '2026-03-27', NOW());
 
 -- 세금계산서 더미 (발급)
 INSERT INTO tax_invoices (
     user_id, invoice_no, direction, invoice_type,
     counterpart_business_no, counterpart_name,
     supply_amount, tax_amount, item_name,
-    transmitted, invoice_date
+    transmitted, confirmed, invoice_date, created_at
 ) VALUES (
     1, 'INV-2026-001234', 'issued', '일반',
     '123-45-67890', '(주)테크솔루션',
     5000000, 500000, '소프트웨어 개발 용역',
-    TRUE, '2026-03-20'
+    TRUE, FALSE, '2026-03-20', NOW()
 );
 
 -- 연말정산 진행 더미
-INSERT INTO adjustment_progresses (user_id, tax_year, current_step, total_steps, estimated_refund)
-VALUES (1, 2025, 3, 4, 185000);
+INSERT INTO adjustment_progresses (user_id, tax_year, current_step, total_steps, estimated_refund, created_at, updated_at)
+VALUES (1, 2025, 3, 4, 185000, NOW(), NOW());
 
 -- 연말정산 공제 항목 더미 (progress_id = 1)
-INSERT INTO adjustment_deductions (progress_id, category, name, amount, deduction_limit)
+INSERT INTO adjustment_deductions (progress_id, category, name, amount, deduction_limit, created_at, updated_at)
 VALUES
-    (1, '기본공제',     '본인 공제',         1500000, NULL),
-    (1, '특별소득공제', '국민연금 보험료',   2160000, NULL),
-    (1, '특별세액공제', '의료비',              850000, 7000000),
-    (1, '특별세액공제', '교육비',            1200000, NULL),
-    (1, '기타공제',     '신용카드 등 사용금액', 430000, 3000000);
+    (1, '기본공제',     '본인 공제',         1500000, NULL,    NOW(), NOW()),
+    (1, '특별소득공제', '국민연금 보험료',   2160000, NULL,    NOW(), NOW()),
+    (1, '특별세액공제', '의료비',              850000, 7000000, NOW(), NOW()),
+    (1, '특별세액공제', '교육비',            1200000, NULL,    NOW(), NOW()),
+    (1, '기타공제',     '신용카드 등 사용금액', 430000, 3000000, NOW(), NOW());
 
 -- 장려금 신청 더미
 INSERT INTO incentive_applications (
     user_id, application_no, incentive_type, tax_year,
-    bank_code, account_number, amount, status, applied_at
+    bank_code, account_number, amount, status, applied_at,
+    created_at, updated_at
 ) VALUES
-    (1, 'INC-2026-00001', '근로', 2025, '004', '123-456-789012', NULL,   '심사중',   '2025-09-01'),
-    (1, 'INC-2025-00001', '자녀', 2024, '004', '123-456-789012', 410000, '지급완료', '2024-09-02');
+    (1, 'INC-2026-00001', 'WORK', 2025, '004', '123-456-789012', NULL,   '심사중',   '2025-09-01', NOW(), NOW()),
+    (1, 'INC-2025-00001', 'CHILDREN', 2024, '004', '123-456-789012', 410000, '지급완료', '2024-09-02', NOW(), NOW());

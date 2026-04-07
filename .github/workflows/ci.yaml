@@ -1,56 +1,59 @@
-name: BE CI/CD (feat/github-actions)
+name: BE CI
 
 on:
   push:
-    branches: [feat/github-actions]
+    branches: [main]
   pull_request:
-    branches: [feat/github-actions]
+    branches: [main]
 
 env:
-  IMAGE_NAME: ${{ secrets.DOCKER_USERNAME }}/2team-be
+  HARBOR: harbor.internal
+  IMAGE: harbor.internal/project/be
 
 jobs:
-  build-and-push:
-    runs-on: ubuntu-latest
+  ci:
+    runs-on: self-hosted
 
     steps:
-      - name: BE repo 체크아웃
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Docker Hub 로그인
-        if: github.ref == 'refs/heads/feat/github-actions'
-        run: |
-          echo "${{ secrets.DOCKER_PASSWORD }}" | \
-          docker login -u "${{ secrets.DOCKER_USERNAME }}" --password-stdin
-
-      - name: 이미지 빌드 & 푸시
-        if: github.ref == 'refs/heads/feat/github-actions'
-        run: |
-          docker build -t $IMAGE_NAME:${{ github.sha }} -t $IMAGE_NAME:latest .
-          docker push $IMAGE_NAME:${{ github.sha }}
-          docker push $IMAGE_NAME:latest
-
-      - name: Infra repo 체크아웃
-        if: github.ref == 'refs/heads/feat/github-actions'
-        uses: actions/checkout@v4
+      - name: Set up JDK
+        uses: actions/setup-java@v4
         with:
-          repository: 2TEAM-org/2TEAM-Infra      # ← 실제 Organization 이름으로 변경
-          token: ${{ secrets.INFRA_REPO_PAT }}
-          path: infra-repo
+          java-version: '17'
+          distribution: 'temurin'
 
-      - name: deployment.yaml 이미지 태그 업데이트
-        if: github.ref == 'refs/heads/feat/github-actions'
-        run: |
-          sed -i "s|image: $IMAGE_NAME:.*|image: $IMAGE_NAME:${{ github.sha }}|" \
-            infra-repo/k8s/be/deployment.yaml
+      - name: Build & Test
+        run: ./gradlew clean build
 
-      - name: Infra repo push
-        if: github.ref == 'refs/heads/feat/github-actions'
+      - name: Docker login
+        if: github.event_name == 'push'
         run: |
-          cd infra-repo
+          echo "${{ secrets.HARBOR_PASSWORD }}" | \
+            docker login $HARBOR \
+              -u ${{ secrets.HARBOR_USER }} \
+              --password-stdin
+
+      - name: Docker build & push
+        if: github.event_name == 'push'
+        run: |
+          docker build \
+            -t $IMAGE:${{ github.sha }} \
+            -t $IMAGE:latest \
+            .
+          docker push $IMAGE:${{ github.sha }}
+          docker push $IMAGE:latest
+
+      - name: Update image tag in helm-charts
+        if: github.event_name == 'push'
+        run: |
+          git clone https://x-access-token:${{ secrets.GITOPS_TOKEN }}@github.com/2Team-Sessac/2TEAM-Infra.git
+          cd 2TEAM-Infra/k8s/charts/hometax
+
+          sed -i "s|^  tag:.*|  tag: \"${{ github.sha }}\"|" values.yaml
+
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git config user.name  "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add k8s/be/deployment.yaml
-          git diff --staged --quiet || \
-            git commit -m "ci: update be image to ${{ github.sha }}"
+          git commit -am "ci(be): image tag ${{ github.sha }}"
           git push

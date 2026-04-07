@@ -1,8 +1,9 @@
-# docker-compose.yml (로컬 개발 전용), k8s db 연결은 deployment.yaml의 env 블록으로 주입 될 예정
+# ============================================
+# [기존 로컬 개발용 설정 - 주석 처리]
+# ============================================
 services:
   hometax-be:
     build: .
-    image: your-dockerhub-id/2team-be:latest    # ← Docker Hub 아이디/레포명으로 변경
     container_name: hometax-be
     ports:
       - "8080:8080"
@@ -12,5 +13,45 @@ services:
       - SPRING_DATASOURCE_PASSWORD=hometax
       - SPRING_JPA_HIBERNATE_DDL_AUTO=update
     extra_hosts:
-      - "host.docker.internal:host-gateway"     # Mac/Linux 모두 대응
+      - "host.docker.internal:host-gateway"
     restart: always
+
+# ============================================
+# [EC2 배포용 설정]
+# ============================================
+# services:
+#   hometax-be:
+#     build: .
+#     container_name: hometax-be
+#     environment:
+#       SPRING_DATASOURCE_URL: jdbc:postgresql://${DB_HOST}:5432/hometax_db
+#       SPRING_DATASOURCE_USERNAME: ${DB_USERNAME:-hometax}
+#       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-hometax}
+#       SPRING_JPA_HIBERNATE_DDL_AUTO: update
+#       CORS_ALLOWED_ORIGINS: http://localhost,http://${EC2_PUBLIC_IP:-localhost}
+#     networks:
+#       - hometax-net
+#     healthcheck:
+#       test: ["CMD-SHELL", "curl -f http://localhost:8080/actuator/health/liveness || exit 1"]
+#       interval: 15s
+#       timeout: 5s
+#       retries: 5
+#       start_period: 40s
+#     restart: always
+
+#   hometax-fe:
+#     build:
+#       context: ../2TEAM-FE/hometax-frontend
+#       dockerfile: Dockerfile
+#     container_name: hometax-fe
+#     ports:
+#       - "80:80"
+#     depends_on:
+#       - hometax-be
+#     networks:
+#       - hometax-net
+#     restart: always
+
+# networks:
+#   hometax-net:
+#     driver: bridge
