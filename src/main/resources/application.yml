@@ -2,18 +2,12 @@ spring:
   application:
     name: hometax-be
 
-  # Datasource (Local PostgreSQL)
+  # Datasource
   datasource:
-    url: jdbc:postgresql://localhost:5432/hometax_db
-    username: hometax
-    password: hometax
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:hometax_db}
+    username: ${DB_USERNAME:hometax}
+    password: ${DB_PASSWORD:hometax}
     driver-class-name: org.postgresql.Driver
-  
-  # datasource:
-  #     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:hometax_db}
-  #     username: ${DB_USERNAME:hometax}
-  #     password: ${DB_PASSWORD:hometax}
-  #     driver-class-name: org.postgresql.Driver
 
   # JPA / Hibernate
   jpa:
