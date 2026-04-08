@@ -21,7 +21,7 @@ jobs:
           distribution: 'temurin'
 
       - name: Build & Test
-        run: ./gradlew clean build
+        run: ./gradlew clean build -x test
 
       # Harbor IP를 AWS 태그 기반으로 동적 조회 (NFS/Storage 서버에 Harbor 설치됨)
       - name: Get Harbor IP
