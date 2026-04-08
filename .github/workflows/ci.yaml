@@ -6,10 +6,6 @@ on:
   pull_request:
     branches: [main]
 
-env:
-  HARBOR: harbor.internal
-  IMAGE: harbor.internal/project/be
-
 jobs:
   ci:
     runs-on: self-hosted
@@ -27,17 +23,32 @@ jobs:
       - name: Build & Test
         run: ./gradlew clean build
 
+      # Harbor IP를 AWS 태그 기반으로 동적 조회 (NFS/Storage 서버에 Harbor 설치됨)
+      - name: Get Harbor IP
+        if: github.event_name == 'push'
+        id: harbor
+        run: |
+          HARBOR_IP=$(aws ec2 describe-instances \
+            --region ap-northeast-1 \
+            --filters \
+              "Name=tag:Role,Values=NFS-SharedStorage" \
+              "Name=instance-state-name,Values=running" \
+            --query "Reservations[0].Instances[0].PrivateIpAddress" \
+            --output text)
+          echo "ip=$HARBOR_IP" >> $GITHUB_OUTPUT
+
       - name: Docker login
         if: github.event_name == 'push'
         run: |
           echo "${{ secrets.HARBOR_PASSWORD }}" | \
-            docker login $HARBOR \
+            docker login ${{ steps.harbor.outputs.ip }} \
               -u ${{ secrets.HARBOR_USER }} \
               --password-stdin
 
       - name: Docker build & push
         if: github.event_name == 'push'
         run: |
+          IMAGE=${{ steps.harbor.outputs.ip }}/nts-dr/backend
           docker build \
             -t $IMAGE:${{ github.sha }} \
             -t $IMAGE:latest \
@@ -45,13 +56,17 @@ jobs:
           docker push $IMAGE:${{ github.sha }}
           docker push $IMAGE:latest
 
+      # values.yaml sed로 backend 섹션만 정확히 수정
       - name: Update image tag in helm-charts
         if: github.event_name == 'push'
         run: |
           git clone https://x-access-token:${{ secrets.GITOPS_TOKEN }}@github.com/2Team-Sessac/2TEAM-Infra.git
           cd 2TEAM-Infra/k8s/charts/hometax
 
-          sed -i "s|^  tag:.*|  tag: \"${{ github.sha }}\"|" values.yaml
+          HARBOR_IP=${{ steps.harbor.outputs.ip }}
+
+          sed -i "/^backend:/,/^[a-z]/ s|repository:.*|repository: \"$HARBOR_IP/nts-dr/backend\"|" values.yaml
+          sed -i "/^backend:/,/^[a-z]/ s|tag:.*|tag: \"${{ github.sha }}\"|" values.yaml
 
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git config user.name  "github-actions[bot]"
