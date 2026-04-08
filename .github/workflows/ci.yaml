@@ -23,18 +23,12 @@ jobs:
       - name: Build & Test
         run: ./gradlew clean build -x test
 
-      # Harbor IP를 AWS 태그 기반으로 동적 조회 (NFS/Storage 서버에 Harbor 설치됨)
+      # Harbor IP를 terraform output으로 동적 조회 (NFS/Storage 서버에 Harbor 설치됨)
       - name: Get Harbor IP
         if: github.event_name == 'push'
         id: harbor
         run: |
-          HARBOR_IP=$(aws ec2 describe-instances \
-            --region ap-northeast-1 \
-            --filters \
-              "Name=tag:Role,Values=NFS-SharedStorage" \
-              "Name=instance-state-name,Values=running" \
-            --query "Reservations[0].Instances[0].PrivateIpAddress" \
-            --output text)
+          HARBOR_IP=$(cd ~/2TEAM-Infra/terraform/onpre && terraform output -raw storage_private_ip)
           echo "ip=$HARBOR_IP" >> $GITHUB_OUTPUT
 
       - name: Docker login
