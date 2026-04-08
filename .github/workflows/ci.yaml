@@ -43,6 +43,8 @@ jobs:
 
       - name: Docker build & push
         if: github.event_name == 'push'
+        env:
+          DOCKER_BUILDKIT: 0
         run: |
           IMAGE=${{ steps.harbor.outputs.ip }}/nts-dr/backend
           docker build \
