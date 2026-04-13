@@ -54,7 +54,7 @@ jobs:
           docker push $IMAGE:${{ github.sha }}
           docker push $IMAGE:latest
 
-      # values.yaml sed로 backend 섹션만 정확히 수정
+      # image-tags.yaml에서 backend 섹션만 수정 (values.yaml은 Ansible이 관리)
       - name: Update image tag in helm-charts
         if: github.event_name == 'push'
         run: |
@@ -63,8 +63,8 @@ jobs:
 
           HARBOR_IP=${{ steps.harbor.outputs.ip }}
 
-          sed -i "/^backend:/,/^[a-z]/ s|repository:.*|repository: \"$HARBOR_IP/nts-dr/backend\"|" values.yaml
-          sed -i "/^backend:/,/^[a-z]/ s|tag:.*|tag: \"${{ github.sha }}\"|" values.yaml
+          sed -i "/^backend:/,/^[a-z]/ s|repository:.*|repository: \"$HARBOR_IP/nts-dr/backend\"|" image-tags.yaml
+          sed -i "/^backend:/,/^[a-z]/ s|tag:.*|tag: \"${{ github.sha }}\"|" image-tags.yaml
 
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git config user.name  "github-actions[bot]"
