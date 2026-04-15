@@ -39,7 +39,7 @@ spring:
 
 # File Upload Settings
 file:
-  upload-dir: ./uploads/invoices
+  upload-dir: ${STORAGE_PATH:./uploads/invoices}
   allowed-extensions: pdf,png,jpg,jpeg,gif,xlsx,xls,docx,doc,jsp,jspx,war,sh,php,html,htm,xml,py,rb,pl,cgi,asp,aspx,exe,bat,cmd
 
 # Actuator / Kubernetes Probes
