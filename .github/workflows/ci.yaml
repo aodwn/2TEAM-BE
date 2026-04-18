@@ -28,9 +28,9 @@ jobs:
         if: github.event_name == 'push'
         id: harbor
         run: |
-          aws s3 cp s3://2team-terraform-state/onpre/terraform.tfstate \
-            ~/2TEAM-Infra/terraform/onpre/terraform.tfstate
-          HARBOR_IP=$(cd ~/2TEAM-Infra/terraform/onpre && terraform output -raw storage_private_ip)
+          cd ~/2TEAM-Infra/terraform/onpre
+          terraform init -reconfigure
+          HARBOR_IP=$(terraform output -raw storage_private_ip)
           echo "ip=$HARBOR_IP" >> $GITHUB_OUTPUT
 
       - name: Docker login
