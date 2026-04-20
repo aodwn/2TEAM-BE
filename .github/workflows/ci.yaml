@@ -61,9 +61,6 @@ jobs:
           git clone https://x-access-token:${{ secrets.GITOPS_TOKEN }}@github.com/2Team-Sessac/2TEAM-Infra.git
           cd 2TEAM-Infra/k8s/charts/hometax
 
-          HARBOR_IP=${{ steps.harbor.outputs.ip }}
-
-          sed -i "/^backend:/,/^[a-z]/ s|repository:.*|repository: \"$HARBOR_IP/nts-dr/backend\"|" image-tags.yaml
           sed -i "/^backend:/,/^[a-z]/ s|tag:.*|tag: \"${{ github.sha }}\"|" image-tags.yaml
 
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
