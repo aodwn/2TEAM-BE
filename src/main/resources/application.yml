@@ -56,4 +56,4 @@ management:
 
 # CORS Settings (Custom)
 cors:
-  allowed-origins: http://localhost:5173,https://hometax.example.com
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,https://core-flow.site}
