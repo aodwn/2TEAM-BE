@@ -1,8 +1,10 @@
 package com.hometax.hometax_be.config;
 
+import com.hometax.hometax_be.domain.entity.AdjustmentProgress;
 import com.hometax.hometax_be.domain.entity.PaymentHistory;
 import com.hometax.hometax_be.domain.entity.PaymentSchedule;
 import com.hometax.hometax_be.domain.entity.User;
+import com.hometax.hometax_be.repository.AdjustmentProgressRepository;
 import com.hometax.hometax_be.repository.PaymentHistoryRepository;
 import com.hometax.hometax_be.repository.PaymentScheduleRepository;
 import com.hometax.hometax_be.repository.UserRepository;
@@ -19,6 +21,7 @@ import java.time.LocalDateTime;
 public class DataInitializer implements CommandLineRunner {
 
     private final UserRepository userRepository;
+    private final AdjustmentProgressRepository adjustmentProgressRepository;
     private final PaymentScheduleRepository paymentScheduleRepository;
     private final PaymentHistoryRepository paymentHistoryRepository;
     private final PasswordEncoder passwordEncoder;
@@ -40,6 +43,15 @@ public class DataInitializer implements CommandLineRunner {
                     .build();
             return userRepository.save(newUser);
         });
+
+        adjustmentProgressRepository.findByUserAndTaxYear(user, 2024)
+                .orElseGet(() -> adjustmentProgressRepository.save(
+                        AdjustmentProgress.builder()
+                                .user(user)
+                                .taxYear(2024)
+                                .currentStep(1)
+                                .totalSteps(4)
+                                .build()));
 
         if (paymentScheduleRepository.count() == 0) {
             paymentScheduleRepository.save(PaymentSchedule.builder()
