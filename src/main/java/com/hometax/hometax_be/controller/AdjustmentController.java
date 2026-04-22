@@ -55,7 +55,7 @@ public class AdjustmentController {
             CalculateResponse response = adjustmentService.calculateByLoginId(userLoginId, request);
             return ResponseEntity.ok(ApiResponse.success(response));
         } catch (RuntimeException e) {
-            return ResponseEntity.status(404).body(ApiResponse.error(e.getMessage()));
+            return ResponseEntity.status(500).body(ApiResponse.error("서버 오류가 발생했습니다."));
         }
     }
 

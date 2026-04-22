@@ -492,7 +492,13 @@ public class AdjustmentService {
                 .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
 
         AdjustmentProgress progress = adjustmentProgressRepository.findByUserAndTaxYear(user, request.getTaxYear())
-                .orElseThrow(() -> new RuntimeException("해당 귀속연도의 연말정산 데이터가 없습니다."));
+                .orElseGet(() -> adjustmentProgressRepository.save(
+                        AdjustmentProgress.builder()
+                                .user(user)
+                                .taxYear(request.getTaxYear())
+                                .currentStep(1)
+                                .totalSteps(4)
+                                .build()));
 
         Long totalDeduction = adjustmentDeductionRepository.sumAmountByAdjustmentProgress(progress);
         
